@@ -137,6 +137,13 @@ public class RecordingService {
     }
 
     public RecordingResponse updateStatus(String id, RecordingStatus status) {
+        if (status == RecordingStatus.approved) {
+            var row = recordingRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+            if (!catalog.matches(row.getPhraseKey(),row.getLanguage(),row.getPhraseText())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Перевірте текст і мову");
+            }
+        }
         return modify(id, new Update().set("status", status).set("reported", false));
     }
 

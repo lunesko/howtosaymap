@@ -22,13 +22,21 @@ def call(path, method='GET', data=None, headers=None, expected=200):
             code, body = response.status, response.read()
     except HTTPError as error:
         code, body = error.code, error.read()
+        if code == 429 and method == 'POST':
+            # Respect the 10 writes/minute limiter on the isolated Compose proxy.
+            time.sleep(6.2)
+            try:
+                with urlopen(req, timeout=15) as response:
+                    code, body = response.status, response.read()
+            except HTTPError as retry:
+                code, body = retry.code, retry.read()
     assert code == expected, (path, code, expected, body[:200])
     return body
 
 
-def upload(audio, consent='true', expected=201, owner=key):
+def upload(audio, consent='true', expected=201, owner=key, phrase='hello', text='Привіт'):
     boundary = uuid.uuid4().hex
-    fields = dict(phraseKey='hello', phraseText='Привіт', language='uk',
+    fields = dict(phraseKey=phrase, phraseText=text, language='uk-UA',
                   country='Україна', city='Kharkiv', lat=50, lng=36.23,
                   consent=consent, ownershipKey=owner)
     body = b''
@@ -69,6 +77,9 @@ assert any(r['scope']=='area' for r in hello['recordings'])
 assert any(r['languageUk']=='Швейцарська німецька' for r in hello['recordings'])
 call('phrases/unknown/details', expected=404)
 clip = fixture(1)
+for wrong in ('Hi', 'Ні'):
+    upload(clip, expected=400, phrase='good_morning', text=wrong)
+upload(clip, expected=400, phrase='unknown')
 upload(clip, 'false', 400)
 upload(b'not audio', expected=400)
 upload(fixture(11), expected=400)

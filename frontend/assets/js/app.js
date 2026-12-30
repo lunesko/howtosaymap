@@ -445,6 +445,7 @@ function openModal() {
   el.formError.hidden = true;
   el.formSuccess.hidden = true;
   el.mPhrase.value = state.activePhraseKey;
+  el.mPhraseText.value = '';
   el.modal.hidden = false;
 
   if (!isRecordingSupported()) {
@@ -467,7 +468,10 @@ function openModal() {
 }
 
 function closeModal() {
+  if (el.submitBtn.disabled) return;
   state.recorder?.cleanup();
+  setClip(null);
+  document.getElementById('voice-consent').checked = false;
   el.recStartBtn.hidden = false;
   el.recStopBtn.hidden = true;
   el.micMeter.hidden = true;
@@ -651,9 +655,10 @@ el.form.addEventListener('submit', async (e) => {
   try {
     el.submitBtn.disabled = true;
     el.submitBtn.textContent = 'Надсилання...';
+    const sentKey = state.clip.key;
     const saved = await submitRecording(fd);
     localStorage.setItem('atlas.own.' + saved.id, JSON.stringify({
-      key: state.clip.key, label: saved.phraseText + ' · ' + saved.city
+      key: sentKey, label: saved.phraseText + ' · ' + saved.city
     }));
     consent.checked = false;
     el.formSuccess.textContent =

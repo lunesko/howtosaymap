@@ -37,17 +37,19 @@ public class AdminController {
     private final RecordingService recordingService;
     private final String adminToken;
 
+    private final com.howtosaymap.service.AtlasCatalog catalog;
     private final MongoTemplate db;
     private final AudioStorageService audio;
 
     public AdminController(
-        MongoTemplate db, AudioStorageService audio,
+        MongoTemplate db, AudioStorageService audio, com.howtosaymap.service.AtlasCatalog catalog,
         RecordingService recordingService,
         @Value("${app.admin.token}") String adminToken
     ) {
         if (adminToken == null || adminToken.trim().length() < 32)
             throw new IllegalStateException("Set a strong ADMIN_TOKEN of at least 32 characters");
         this.db = db;
+        this.catalog = catalog;
         this.audio = audio;
         this.recordingService = recordingService;
         this.adminToken = adminToken;
@@ -109,7 +111,7 @@ public class AdminController {
         recordingService.remove(id, null);
     }
 
-    public record Metadata(@NotBlank @Size(max=80) String phraseText,
+    public record Metadata(Recording.Scope scope, @NotBlank @Size(max=80) String phraseText,
         @NotBlank @Size(max=60) String city, @NotBlank @Size(max=60) String country,
         @NotBlank @Size(max=20) String language, @Size(max=80) String dialect,
         @NotNull @DecimalMin("-90") @DecimalMax("90") Double lat,
@@ -121,9 +123,11 @@ public class AdminController {
         verifyToken(token);
         var point = new org.springframework.data.mongodb.core.geo.GeoJsonPoint(
             Math.round(value.lng()*100)/100.0, Math.round(value.lat()*100)/100.0);
-        return recordingService.modify(id, new Update().set("phraseText",value.phraseText().trim())
-            .set("city",value.city().trim()).set("country",value.country().trim())
-            .set("language",value.language().trim()).set("dialect",value.dialect()).set("location",point));
+        var changes = new Update();
+        if (value.scope() != null) changes.set("scope",value.scope());
+        return recordingService.modify(id, changes.set("phraseText",value.phraseText().trim())
+            .set("city",catalog.place(value.city()).uk()).set("country",value.country().trim())
+            .set("language",catalog.language(value.language())).set("dialect",value.dialect()).set("location",point));
     }
 
     public record Term(@NotBlank @Pattern(regexp="[a-z0-9_-]{1,64}") String id,
