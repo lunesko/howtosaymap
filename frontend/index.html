@@ -60,6 +60,7 @@
         </div>
 
         <aside class="recording-panel" id="recording-panel" aria-live="polite">
+          <details><summary>Переклади</summary><div id="variants"></div></details>
           <div id="panel-content">
             <div>
               <div class="panel-kicker" id="insp-meta">—</div>
@@ -147,7 +148,9 @@
           </div>
 
           <div class="field">
-            <label for="m-city">Місто *</label>
+            <label for="m-scope">Рівень географії</label>
+            <select id="m-scope"><option value="city">Місто</option><option value="region">Регіон</option><option value="country">Країна</option><option value="area">Мовний ареал</option></select>
+            <label for="m-city">Назва місця *</label>
             <input id="m-city" name="city" type="text" maxlength="60" value="Київ" required>
           </div>
 

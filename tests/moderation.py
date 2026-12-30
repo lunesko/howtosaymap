@@ -29,7 +29,7 @@ def call(path, method='GET', data=None, headers=None, expected=200):
 def upload(audio, consent='true', expected=201, owner=key):
     boundary = uuid.uuid4().hex
     fields = dict(phraseKey='hello', phraseText='Привіт', language='uk',
-                  country='Україна', city='Харків', lat=50, lng=36.23,
+                  country='Україна', city='Kharkiv', lat=50, lng=36.23,
                   consent=consent, ownershipKey=owner)
     body = b''
     for name, value in fields.items():
@@ -58,11 +58,23 @@ for attempt in range(60):
     time.sleep(2)
 else:
     raise RuntimeError('API did not initialize')
+def details(key):
+    return json.loads(call('phrases/'+key+'/details'))
+
+hello = details('hello')
+variants = {t['text']:t for t in hello['translations']}
+assert variants['Bonjour']['hasAudio'] and not variants['Salut']['hasAudio']
+assert variants['Oi']['contextUk'] != variants['Olá']['contextUk']
+assert any(r['scope']=='area' for r in hello['recordings'])
+assert any(r['languageUk']=='Швейцарська німецька' for r in hello['recordings'])
+call('phrases/unknown/details', expected=404)
 clip = fixture(1)
 upload(clip, 'false', 400)
 upload(b'not audio', expected=400)
 upload(fixture(11), expected=400)
 row = upload(clip)
+assert row['city'] == 'Харків' and row['scope']=='city'
+assert not any(v['id']==row['id'] for v in details('hello')['recordings'])
 assert row['status'] == 'pending' and row['durationMs'] == 1000
 assert upload(clip)['id'] == row['id']
 audio = row['audioUrl'].removeprefix('/api/')
@@ -74,6 +86,7 @@ def moderate(status):
     call('admin/'+item, 'PATCH', json.dumps({'status':status}).encode(),
          {**admin, 'Content-Type':'application/json'})
 moderate('approved')
+assert any(v['id']==row['id'] and v['cityEn']=='Kharkiv' for v in details('hello')['recordings'])
 assert call(audio).startswith(b'RIFF')
 assert row['id'] in [r['id'] for r in json.loads(call('recordings?phraseKey=hello'))]
 call(item+'/report','POST', b'')
@@ -92,6 +105,7 @@ if os.getenv('CHECK_BACKUP') == '1':
         else:
             raise RuntimeError('Recording unavailable after restart')
 moderate('rejected')
+assert not any(v['id']==row['id'] for v in details('hello')['recordings'])
 call(audio, expected=404)
 call(item, 'DELETE', headers={'X-Owner-Key':str(uuid.uuid4())}, expected=404)
 call(item, 'DELETE', headers={'X-Owner-Key':key})

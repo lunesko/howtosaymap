@@ -31,14 +31,16 @@ public class RecordingService {
     private final AudioStorageService audioStorageService;
 
     private final MongoTemplate db;
+    private final AtlasCatalog catalog;
 
     public RecordingService(
-        MongoTemplate db,
+        MongoTemplate db, AtlasCatalog catalog,
         RecordingRepository recordingRepository,
         PhraseRepository phraseRepository,
         AudioStorageService audioStorageService
     ) {
         this.db = db;
+        this.catalog = catalog;
         this.recordingRepository = recordingRepository;
         this.phraseRepository = phraseRepository;
         this.audioStorageService = audioStorageService;
@@ -59,14 +61,20 @@ public class RecordingService {
                 RecordingStatus.approved
             );
         }
-        return items.stream().map(RecordingResponse::from).toList();
+        return items.stream().filter(row -> row.getAudioKey() != null)
+            .filter(row -> catalog.matches(row.getPhraseKey(),row.getLanguage(),row.getPhraseText()))
+            .map(RecordingResponse::from).toList();
     }
 
     public RecordingResponse createRecording(CreateRecordingRequest req, MultipartFile audioFile) {
-        if (!phraseRepository.existsById(req.getPhraseKey().trim())) {
+        if (phraseRepository.findById(req.getPhraseKey().trim()).filter(p -> p.isActive()).isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown phraseKey: " + req.getPhraseKey());
         }
 
+        String language = catalog.language(req.getLanguage());
+        if (!catalog.matches(req.getPhraseKey().trim(),language,req.getPhraseText())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Перевірте мову та відповідність тексту вибраній фразі");
+        }
         String hash = hash(req.getOwnershipKey());
         var previous = recordingRepository.findByOwnerHash(hash);
         if (previous.isPresent()) return RecordingResponse.from(previous.get());
@@ -76,11 +84,12 @@ public class RecordingService {
         recording.setPhraseKey(req.getPhraseKey().trim());
         recording.setPhraseText(req.getPhraseText().trim());
         recording.setPhonetic(trimOrNull(req.getPhonetic()));
-        recording.setCity(req.getCity().trim());
+        recording.setScope(req.getScope());
+        recording.setCity(catalog.place(req.getCity()).uk());
         recording.setCountry(req.getCountry().trim());
         // MongoDB GeoJSON Point expects [longitude, latitude]
         recording.setLocation(new GeoJsonPoint(approximate(req.getLng()), approximate(req.getLat())));
-        recording.setLanguage(req.getLanguage().trim());
+        recording.setLanguage(language);
         recording.setDialect(trimOrNull(req.getDialect()));
         recording.setAudioKey(stored.audioKey());
         recording.setMimeType(stored.mimeType());
