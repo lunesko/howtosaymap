@@ -1,0 +1,23 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: howtosaymap
+  data:
+    mongodb:
+      uri: ${MONGODB_URI:mongodb://localhost:27017/howtosaymap}
+      auto-index-creation: true
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 1MB
+      max-request-size: 2MB
+
+app:
+  storage:
+    upload-dir: ${UPLOAD_DIR:./uploads}
+  admin:
+    token: ${ADMIN_TOKEN:changeme-dev-token}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:*}

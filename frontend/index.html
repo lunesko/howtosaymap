@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Як кажуть? / How to Say? — Жива звукова карта світу</title>
+  <meta name="description" content="Жива звукова енциклопедія мов і діалектів: обери фразу, натисни на місто та почуй голос носія.">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  >
+  <link rel="stylesheet" href="./assets/css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>Як кажуть?</span>
+        <span class="brand-sub">/ How to Say?</span>
+      </div>
+
+      <div class="topbar-actions">
+        <span class="status-pill" id="api-status-pill" title="Стан підключення до API">
+          <span class="dot" aria-hidden="true"></span>
+          <span id="api-status-text">Підключення...</span>
+        </span>
+        <a href="./promo.html" class="btn-ghost">Промо</a>
+        <button type="button" class="btn-primary" id="open-add-modal-btn">+ Додати голос</button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <section class="phrase-bar" aria-label="Вибір фрази">
+        <div class="phrase-chips" id="phrase-chips" role="tablist" aria-label="Базові фрази"></div>
+        <div class="phrase-filter-wrap">
+          <input
+            type="search"
+            id="phrase-filter-input"
+            class="phrase-filter-input"
+            placeholder="Фільтр за містом, мовою або текстом..."
+            aria-label="Фільтр записів на карті"
+          >
+        </div>
+      </section>
+
+      <div class="workspace-grid">
+        <div class="map-column">
+          <div class="map-container-wrap">
+            <div id="world-map" class="leaflet-map-root" aria-label="Інтерактивна карта голосів світу"></div>
+            <div class="map-overlay-badge" id="map-count-badge">Точок на карті: 0</div>
+          </div>
+          <div class="city-strip" id="city-strip" aria-label="Швидкий вибір міста"></div>
+        </div>
+
+        <aside class="recording-panel" id="recording-panel" aria-live="polite">
+          <div id="panel-content">
+            <div>
+              <div class="panel-kicker" id="insp-meta">—</div>
+              <h2 class="panel-city" id="insp-city">Оберіть місто</h2>
+              <p class="panel-dialect" id="insp-dialect">Натисніть на точку на карті</p>
+            </div>
+
+            <div class="panel-translation-box">
+              <div class="panel-source" id="insp-source">Фраза</div>
+              <p class="panel-phrase" id="insp-phrase">—</p>
+              <p class="panel-phonetic" id="insp-phonetic" hidden></p>
+              <div class="panel-speaker" id="insp-speaker" hidden></div>
+            </div>
+
+            <div>
+              <div class="waveform-wrap" id="waveform-bars" aria-hidden="true"></div>
+              <div class="player-row">
+                <button type="button" class="btn-primary" id="play-voice-btn">
+                  <svg width="13" height="13" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true">
+                    <path d="M3 1.8 L12 7 L3 12.2 Z"></path>
+                  </svg>
+                  <span id="play-btn-label">Слухати</span>
+                </button>
+                <span class="audio-status" id="audio-status">Готово</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="empty-panel" id="panel-empty" hidden>
+            <div class="panel-kicker">Немає записів</div>
+            <p>Для цієї фрази ще немає точок на карті або фільтр не дав результатів.</p>
+            <button type="button" class="btn-primary" id="empty-add-btn">+ Додати перший голос</button>
+          </div>
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <!-- Add Voice Modal -->
+  <div class="modal-backdrop" id="add-voice-modal" role="dialog" aria-modal="true" aria-labelledby="add-voice-title" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <div class="panel-kicker">Новий голос</div>
+          <h2 class="modal-title" id="add-voice-title">Додати свій голос на карту</h2>
+        </div>
+        <button type="button" class="btn-ghost" id="close-modal-btn" aria-label="Закрити вікно">✕</button>
+      </div>
+
+      <form id="add-voice-form" novalidate>
+        <div class="form-grid">
+          <div class="field">
+            <label for="m-phrase">Базова фраза *</label>
+            <select id="m-phrase" name="phraseKey" required></select>
+          </div>
+
+          <div class="field">
+            <label for="m-phrase-text">Як це пишеться у вас *</label>
+            <input id="m-phrase-text" name="phraseText" type="text" maxlength="80" placeholder="Наприклад: Добрий раночок" required>
+          </div>
+
+          <div class="field full">
+            <label>Швидкий вибір міста або клікніть по карті нижче</label>
+            <div class="city-strip" id="preset-cities"></div>
+            <div id="picker-map" class="mini-map-picker"></div>
+          </div>
+
+          <div class="field">
+            <label for="m-city">Місто *</label>
+            <input id="m-city" name="city" type="text" maxlength="60" value="Київ" required>
+          </div>
+
+          <div class="field">
+            <label for="m-country">Країна *</label>
+            <input id="m-country" name="country" type="text" maxlength="60" value="Україна" required>
+          </div>
+
+          <div class="field">
+            <label for="m-language">Мова (код) *</label>
+            <input id="m-language" name="language" type="text" maxlength="20" value="uk-UA" placeholder="uk-UA, en-GB..." required>
+          </div>
+
+          <div class="field">
+            <label for="m-dialect">Діалект / акцент</label>
+            <input id="m-dialect" name="dialect" type="text" maxlength="80" placeholder="Наприклад: закарпатський говір">
+          </div>
+
+          <div class="field full">
+            <label for="m-speaker">Ім'я (необов'язково)</label>
+            <input id="m-speaker" name="speakerName" type="text" maxlength="50" placeholder="Як підписати ваш голос">
+          </div>
+
+          <div class="field full">
+            <label>Голос (до 8 секунд, до 500 КБ) *</label>
+            <div class="recorder-box">
+              <div class="recorder-actions">
+                <button type="button" class="btn-primary" id="rec-start-btn">● Записати з мікрофона</button>
+                <button type="button" class="btn-ghost btn-danger" id="rec-stop-btn" hidden>■ Зупинити (<span id="rec-timer">0.0</span>с)</button>
+                <label class="btn-ghost file-upload-btn">
+                  <span>Завантажити файл</span>
+                  <input type="file" id="rec-file-input" accept="audio/webm,audio/mp4,audio/mpeg,audio/ogg,audio/wav">
+                </label>
+              </div>
+              <div class="mic-meter" id="mic-meter" hidden>
+                <div class="mic-meter-fill" id="mic-meter-fill"></div>
+              </div>
+              <div id="rec-preview-wrap" hidden>
+                <audio id="rec-preview-audio" controls></audio>
+                <div class="rec-meta" id="rec-meta"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-alert error" id="form-error" hidden></div>
+        <div class="form-alert success" id="form-success" hidden></div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-ghost" id="cancel-modal-btn">Закрити</button>
+          <button type="submit" class="btn-primary" id="submit-voice-btn">Надіслати на перевірку</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+  <script type="module" src="./assets/js/app.js"></script>
+</body>
+</html>

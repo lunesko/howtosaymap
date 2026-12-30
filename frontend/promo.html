@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Як кажуть? — Почуй, як говорить світ</title>
+  <meta name="description" content="Жива звукова енциклопедія мов і діалектів: слово або фраза, точка на карті світу, переклад і голос носія.">
+  <link rel="stylesheet" href="./assets/css/promo.css">
+</head>
+<body>
+
+  <header class="site-header" id="site-header">
+    <a href="#story" class="brand-link" aria-label="Як кажуть? На початок">
+      <span class="brand-dot" aria-hidden="true"></span>
+      <span>Як кажуть?</span>
+    </a>
+    <nav class="header-actions" aria-label="Основна навігація">
+      <a href="#demo" class="header-link">Карта</a>
+      <a href="#how" class="header-link">Як це працює</a>
+      <a href="#contribute" class="header-link">Додати голос</a>
+      <a href="#about" class="header-link">Про проєкт</a>
+      <a href="#demo" class="btn-pill">Спробувати</a>
+    </nav>
+  </header>
+
+  <nav class="chapter-rail" id="chapter-rail" aria-label="Сцени презентації">
+    <button class="rail-dot active" data-scene="0" aria-label="Сцена 1: Тиша"></button>
+    <button class="rail-dot" data-scene="1" aria-label="Сцена 2: Фраза"></button>
+    <button class="rail-dot" data-scene="2" aria-label="Сцена 3: Два голоси"></button>
+    <button class="rail-dot" data-scene="3" aria-label="Сцена 4: Шари"></button>
+    <button class="rail-dot" data-scene="4" aria-label="Сцена 5: Один екран"></button>
+  </nav>
+
+  <main>
+    <!-- Scroll-driven 5-scene cinematic stage -->
+    <section class="story-track" id="story" aria-label="Інтерактивна історія проєкту">
+      <div class="story-stage">
+        <div class="stage-atmosphere" aria-hidden="true"></div>
+
+        <!-- Perfectly aligned 16:9 studio 3D globe layers -->
+        <div class="globe-viewport" id="globe-viewport">
+          <img id="frame1" class="globe-frame" src="./assets/images/scene1-silence.jpg" alt="Темний мінімалістичний глобус у тиші">
+          <img id="frame2" class="globe-frame" src="./assets/images/scene2-cities.jpg" alt="Глобус із теплими вогнями міст">
+          <img id="frame3" class="globe-frame" src="./assets/images/scene3-two-voices.jpg" alt="Фокус на Лондоні та Нью-Йорку зі звуковими кільцями">
+          <img id="frame4" class="globe-frame" src="./assets/images/scene4-layers.jpg" alt="Поверхня планети, розкладена на шари">
+          <img id="frame5" class="globe-frame" src="./assets/images/scene5-assembled.jpg" alt="Зібраний глобус із теплим відблиском">
+        </div>
+
+        <div class="light-sweep" id="light-sweep" aria-hidden="true"></div>
+        <canvas id="fx-canvas" aria-hidden="true"></canvas>
+        <div class="stage-scrim" aria-hidden="true"></div>
+
+        <!-- Scene 1: Silence -->
+        <div class="scene-overlay interactive" id="scene-1">
+          <div class="scene-1-inner">
+            <div>
+              <div class="scene-kicker">How to Say?</div>
+              <h1 class="hero-title">Як кажуть?</h1>
+              <p class="hero-subtitle">Почуй, як говорить світ</p>
+            </div>
+            <div class="scene-1-bottom">
+              <a href="#demo" class="btn-primary">Спробувати</a>
+              <div class="scroll-cue" aria-hidden="true">
+                <span class="scroll-cue-line"></span>
+                <span>Гортай униз</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Scene 2: Phrase -->
+        <div class="scene-overlay" id="scene-2">
+          <div class="scene-2-inner">
+            <h2 class="scene-heading-sm">Одна фраза відкриває світ</h2>
+            <p class="scene-desc">Жива звукова енциклопедія мов і діалектів — від першого слова до голосу з конкретного міста.</p>
+            <div class="floating-search" role="group" aria-label="Приклад пошукового запиту">
+              <span class="search-query-text">Доброго ранку<span class="typing-cursor" aria-hidden="true"></span></span>
+              <button type="button" class="search-action" id="scene2-try-btn">Знайти на карті</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Scene 3: Two Voices, One Text -->
+        <div class="scene-overlay" id="scene-3">
+          <div class="scene-3-top">
+            <div class="scene-kicker">Лондон · Нью-Йорк</div>
+            <h2 class="scene-heading-sm">Два голоси, один текст</h2>
+          </div>
+
+          <div class="voice-callouts-desktop">
+            <div class="voice-badge ny">
+              <div class="voice-city">
+                <span>Нью-Йорк</span>
+                <span>США</span>
+              </div>
+              <div class="voice-phrase">Good morning</div>
+              <svg class="mini-wave" viewBox="0 0 180 28" aria-hidden="true">
+                <path id="wave-ny" fill="none" stroke="#f4cc7f" stroke-width="1.6" stroke-linecap="round" d="M0 14 L180 14"></path>
+              </svg>
+              <div class="voice-meta">Ширший, розтягнутий ритм</div>
+            </div>
+
+            <div class="voice-badge ldn">
+              <div class="voice-city">
+                <span>Лондон</span>
+                <span>Британія</span>
+              </div>
+              <div class="voice-phrase">Good morning</div>
+              <svg class="mini-wave" viewBox="0 0 180 28" aria-hidden="true">
+                <path id="wave-ldn" fill="none" stroke="#f4cc7f" stroke-width="1.6" stroke-linecap="round" d="M0 14 L180 14"></path>
+              </svg>
+              <div class="voice-meta">Чіткіший, компактний ритм</div>
+            </div>
+          </div>
+
+          <div class="scene-3-bottom">
+            <p class="scene-desc">Напис однаковий — а живі голоси звучать по-різному.</p>
+          </div>
+        </div>
+
+        <!-- Scene 4: Exploded Layers -->
+        <div class="scene-overlay" id="scene-4">
+          <div class="scene-4-top">
+            <div class="scene-kicker">Анатомія запису</div>
+            <h2 class="scene-heading-sm">Карта розкладається на шари</h2>
+          </div>
+
+          <svg class="layer-annotations-svg" viewBox="0 0 1000 562.5" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <!-- Layer 4: Voice -->
+            <polyline class="layer-line" points="680,124 726,124 752,124"></polyline>
+            <circle class="layer-node" cx="680" cy="124" r="3.4"></circle>
+            <text class="layer-text-title" x="762" y="122">Голос носія</text>
+            <text class="layer-text-sub" x="762" y="142">Живе звучання й інтонація</text>
+
+            <!-- Layer 3: City & Dialect -->
+            <polyline class="layer-line" points="622,216 706,250 752,250"></polyline>
+            <circle class="layer-node" cx="622" cy="216" r="3.4"></circle>
+            <text class="layer-text-title" x="762" y="248">Місто й діалект</text>
+            <text class="layer-text-sub" x="762" y="268">Точка на карті світу</text>
+
+            <!-- Layer 2: Translation -->
+            <polyline class="layer-line" points="392,248 296,214 252,214"></polyline>
+            <circle class="layer-node" cx="392" cy="248" r="3.4"></circle>
+            <text class="layer-text-title" x="242" y="212" text-anchor="end">Переклад</text>
+            <text class="layer-text-sub" x="242" y="232" text-anchor="end">Координатна сітка мов</text>
+
+            <!-- Layer 1: Word or Phrase -->
+            <polyline class="layer-line" points="342,356 286,356 252,356"></polyline>
+            <circle class="layer-node" cx="342" cy="356" r="3.4"></circle>
+            <text class="layer-text-title" x="242" y="354" text-anchor="end">Слово або фраза</text>
+            <text class="layer-text-sub" x="242" y="374" text-anchor="end">Спільна основа пошуку</text>
+          </svg>
+
+          <div class="layer-legend-mobile" aria-label="Шари карти">
+            <div class="legend-cell">
+              <span class="idx">01</span>
+              <span class="name">Слово або фраза</span>
+              <span class="sub">Основа пошуку</span>
+            </div>
+            <div class="legend-cell">
+              <span class="idx">02</span>
+              <span class="name">Переклад</span>
+              <span class="sub">Сітка мов</span>
+            </div>
+            <div class="legend-cell">
+              <span class="idx">03</span>
+              <span class="name">Місто й діалект</span>
+              <span class="sub">Точка на карті</span>
+            </div>
+            <div class="legend-cell">
+              <span class="idx">04</span>
+              <span class="name">Голос носія</span>
+              <span class="sub">Живе звучання</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Scene 5: Assembled -->
+        <div class="scene-overlay" id="scene-5">
+          <div class="scene-5-inner">
+            <div class="scene-kicker">Один екран</div>
+            <h2 class="scene-heading-sm">Усе збирається в карту світу</h2>
+            <p class="scene-desc">Будь-хто може обрати своє місто й додати свій голос.</p>
+            <a href="#demo" class="btn-primary">Відкрити живу демонстрацію</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Single-Screen Demo -->
+    <section class="page-section" id="demo">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-label">Живе демо</div>
+          <h2 class="section-title">Введи фразу, обери місто, послухай голос</h2>
+          <p class="section-lead">Локальна демонстрація на одному екрані. Аудіо відтворюється офлайн через браузерний синтез мовлення та резервний звуковий сигнал.</p>
+        </div>
+
+        <div class="demo-controls">
+          <div class="phrase-chips" role="tablist" aria-label="Швидкий вибір фрази">
+            <button type="button" class="chip active" data-phrase="Доброго ранку">Доброго ранку</button>
+            <button type="button" class="chip" data-phrase="Дякую">Дякую</button>
+            <button type="button" class="chip" data-phrase="Бувай">Бувай</button>
+          </div>
+          <div class="custom-phrase-wrap">
+            <input
+              type="text"
+              id="custom-phrase"
+              class="custom-phrase-input"
+              placeholder="Або введи свою коротку фразу..."
+              maxlength="48"
+              aria-label="Власна коротка фраза"
+            >
+          </div>
+        </div>
+
+        <div class="demo-workspace">
+          <div>
+            <div class="map-frame" id="map-frame" aria-label="Інтерактивна карта світу">
+              <img class="map-bg" src="./assets/images/world-map-dark.jpg" alt="Темна карта світу">
+              <!-- City pins rendered by JS -->
+            </div>
+            <div class="city-strip" id="city-strip" aria-label="Швидкий вибір міста"></div>
+          </div>
+
+          <aside class="demo-inspector" aria-live="polite">
+            <div>
+              <div class="inspector-meta" id="insp-meta">Велика Британія · en-GB</div>
+              <h3 class="inspector-city" id="insp-city">Лондон</h3>
+              <p class="inspector-dialect" id="insp-dialect">Англійська · британська вимова</p>
+            </div>
+
+            <div class="inspector-translation-block">
+              <div class="inspector-source" id="insp-source">Запит: «Доброго ранку»</div>
+              <p class="inspector-translation" id="insp-translation">Good morning</p>
+              <p class="inspector-phonetic" id="insp-phonetic">/ɡʊd ˈmɔːnɪŋ/</p>
+              <p class="inspector-note" id="insp-note">Не-ротична вимова, чіткіший та компактніший темп.</p>
+            </div>
+
+            <div class="audio-controls">
+              <div class="wave-bars" id="demo-wave-bars" aria-hidden="true"></div>
+              <div class="audio-row">
+                <button type="button" class="btn-primary" id="play-voice-btn">
+                  <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true">
+                    <path d="M3 1.8 L12 7 L3 12.2 Z"></path>
+                  </svg>
+                  <span id="play-btn-label">Слухати</span>
+                </button>
+                <span class="audio-status" id="audio-status">Офлайн-відтворення готове</span>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- How It Works -->
+    <section class="page-section alt" id="how">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-label">Як усе відбувається</div>
+          <h2 class="section-title">Три кроки до живого звучання</h2>
+        </div>
+
+        <div class="steps-row">
+          <article class="step-item">
+            <div class="step-num">01</div>
+            <h3 class="step-title">Вводиш слово або фразу</h3>
+            <p class="step-text">Обираєш приклад на кшталт «Доброго ранку», «Дякую» чи «Бувай» або вводиш власний короткий запит.</p>
+          </article>
+
+          <article class="step-item">
+            <div class="step-num">02</div>
+            <h3 class="step-title">Обираєш точку на карті</h3>
+            <p class="step-text">Читаєш переклад для вибраного міста або діалекту й одразу слухаєш голос носія з візуальною хвилею.</p>
+          </article>
+
+          <article class="step-item">
+            <div class="step-num">03</div>
+            <h3 class="step-title">Додаєш власний запис</h3>
+            <p class="step-text">Можеш позначити своє місто, мову чи говірку та поділитися тим, як цю фразу кажуть саме у тебе.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Add Your Voice (Local Demo Form) -->
+    <section class="page-section" id="contribute">
+      <div class="container">
+        <div class="contribute-layout">
+          <div class="section-header">
+            <div class="section-label">Додати свій голос</div>
+            <h2 class="section-title">Познач, як кажуть у твоєму місті</h2>
+            <p class="section-lead">Локальна демо-форма: усі дані залишаються лише у вікні браузера й нікуди не надсилаються.</p>
+          </div>
+
+          <div>
+            <form class="voice-form" id="voice-form" novalidate>
+              <div class="field-grid">
+                <div class="field" data-field="city">
+                  <label for="f-city">Місто<span class="req">*</span></label>
+                  <input type="text" id="f-city" name="city" list="cities-suggest" placeholder="Наприклад, Ужгород" required>
+                  <datalist id="cities-suggest">
+                    <option value="Ужгород"></option>
+                    <option value="Львів"></option>
+                    <option value="Київ"></option>
+                    <option value="Лондон"></option>
+                    <option value="Нью-Йорк"></option>
+                    <option value="Варшава"></option>
+                    <option value="Париж"></option>
+                    <option value="Берлін"></option>
+                  </datalist>
+                  <div class="field-error" id="err-city"></div>
+                </div>
+
+                <div class="field" data-field="dialect">
+                  <label for="f-dialect">Мова або діалект<span class="req">*</span></label>
+                  <input type="text" id="f-dialect" name="dialect" placeholder="Наприклад, українська, закарпатський" required>
+                  <div class="field-error" id="err-dialect"></div>
+                </div>
+              </div>
+
+              <div class="field-grid">
+                <div class="field" data-field="phrase">
+                  <label for="f-phrase">Слово або фраза<span class="req">*</span></label>
+                  <input type="text" id="f-phrase" name="phrase" placeholder="Наприклад, Доброго ранку" required>
+                  <div class="field-error" id="err-phrase"></div>
+                </div>
+
+                <div class="field" data-field="name">
+                  <label for="f-name">Ім'я (за бажанням)</label>
+                  <input type="text" id="f-name" name="name" placeholder="Як підписати запис">
+                  <div class="field-error"></div>
+                </div>
+              </div>
+
+              <div class="field">
+                <label>Аудіо (за бажанням)</label>
+                <div class="audio-picker-row">
+                  <label class="file-label">
+                    <input type="file" id="f-audio" accept="audio/*">
+                    <span>Вибрати аудіофайл</span>
+                  </label>
+                  <button type="button" class="btn-ghost" id="test-tone-btn">Вибрати тестовий сигнал</button>
+                  <button type="button" class="btn-ghost" id="record-demo-btn">Записати з мікрофона</button>
+                </div>
+                <div class="form-hint" id="audio-selection-label">Аудіо ще не вибрано — можна просто зафіксувати вибір.</div>
+              </div>
+
+              <div>
+                <button type="submit" class="btn-primary">Зафіксувати запис</button>
+              </div>
+            </form>
+
+            <div class="form-confirm" id="form-confirm" role="status" aria-live="polite">
+              <div class="section-label">Локальне підтвердження</div>
+              <h3 class="inspector-city">Твій вибір зафіксовано</h3>
+              <p class="section-lead">Дані перевірено лише в цьому браузері — нікуди нічого не надіслано.</p>
+              <ul class="confirm-list" id="confirm-list"></ul>
+              <div class="audio-picker-row">
+                <button type="button" class="btn-ghost" id="confirm-play-btn">Прослухати сигнал</button>
+                <button type="button" class="btn-pill" id="confirm-reset-btn">Заповнити ще раз</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- About -->
+    <section class="page-section alt" id="about">
+      <div class="container">
+        <div class="about-band">
+          <div class="about-copy">
+            <div class="section-label">Про проєкт</div>
+            <h2 class="section-title">Відкрита жива звукова енциклопедія</h2>
+            <p class="section-lead">«Як кажуть? / How to Say?» — проєкт із відкритим форматом звукової карти світу, де мови й діалекти поєднуються з конкретними містами та живими голосами людей. «Почуй, як говорить світ» — «Hear how the world speaks».</p>
+          </div>
+
+          <a href="https://github.com/lunesko/howtosaymap" target="_blank" rel="noopener noreferrer" class="about-repo">
+            <span>github.com/lunesko/howtosaymap</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="site-footer-inner">
+      <span>Як кажуть? / How to Say?</span>
+      <span>Почуй, як говорить світ · Hear how the world speaks</span>
+    </div>
+  </footer>
+
+  <script src="./assets/js/promo.js"></script>
+</body>
+</html>
