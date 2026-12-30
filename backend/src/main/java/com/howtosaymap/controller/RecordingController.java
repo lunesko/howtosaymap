@@ -27,6 +27,17 @@ public class RecordingController {
         this.recordingService = recordingService;
     }
 
+    @org.springframework.web.bind.annotation.DeleteMapping("/{id}")
+    public void remove(@org.springframework.web.bind.annotation.PathVariable String id,
+        @org.springframework.web.bind.annotation.RequestHeader("X-Owner-Key") String key) {
+        recordingService.remove(id, key);
+    }
+
+    @PostMapping("/{id}/report")
+    public void report(@org.springframework.web.bind.annotation.PathVariable String id) {
+        recordingService.report(id);
+    }
+
     @GetMapping
     public List<RecordingResponse> getApprovedRecordings(
         @RequestParam String phraseKey,

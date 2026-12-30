@@ -7,10 +7,12 @@ public interface AudioStorageService {
 
     StoredAudio store(MultipartFile file);
 
+    void delete(String key);
+
     Resource load(String audioKey);
 
     String resolveMimeType(String audioKey);
 
-    record StoredAudio(String audioKey, String mimeType) {
+    record StoredAudio(String audioKey, String mimeType, int durationMs) {
     }
 }

@@ -303,6 +303,23 @@ function renderWorkspace() {
     ? `Фраза: «${phrase.labelUk}» (${phrase.labelEn})`
     : `Фраза: ${rec.phraseKey}`;
   el.inspPhrase.textContent = rec.phraseText;
+  const report = document.getElementById('report');
+  report.hidden = Boolean(rec.source);
+  report.textContent = 'Поскаржитися';
+  report.onclick = async () => {
+    if (!confirm('Передати запис модератору?')) return;
+    const response = await fetch('/api/recordings/' + encodeURIComponent(rec.id) + '/report',
+      {method:'POST'}).catch(() => null);
+    if (state.selectedId === rec.id) report.textContent = response?.ok ? 'Скаргу надіслано' : 'Повторити скаргу';
+  };
+  document.getElementById('share').onclick = async () => {
+    const link = new URL('/', location.origin);
+    link.search = new URLSearchParams({phrase:rec.phraseKey,voice:rec.id});
+    try {
+      if (navigator.share) await navigator.share({url:link.href});
+      else prompt('Скопіюйте посилання', link.href);
+    } catch (e) { if (e.name !== 'AbortError') prompt('Скопіюйте посилання', link.href); }
+  };
   const credits = document.getElementById('voice-credits');
   credits.replaceChildren();
   if (rec.source) {
@@ -338,10 +355,12 @@ let loadVersion = 0;
 async function loadRecordings() {
   const version = ++loadVersion;
   stopPlayback();
+  const wanted = state.selectedId;
   state.recordings = [];
   applyFilter();
   const { recordings, live } = await fetchRecordings(state.activePhraseKey);
   if (version !== loadVersion) return;
+  state.selectedId = wanted;
   state.recordings = recordings;
   updateStatusBadge(live);
   applyFilter();
@@ -508,14 +527,14 @@ el.recFileInput.addEventListener('change', (e) => {
   const file = e.target.files?.[0];
   if (!file) return;
   if (file.size > MAX_AUDIO_BYTES) {
-    el.formError.textContent = `Файл завеликий (${Math.round(file.size / 1024)} КБ). Максимум — 500 КБ.`;
+    el.formError.textContent = `Файл завеликий (${Math.round(file.size / 1024)} КБ). Максимум — 1 МБ.`;
     el.formError.hidden = false;
     return;
   }
   setClip({
     blob: file,
     mimeType: file.type || 'audio/webm',
-    durationMs: 3000,
+    durationMs: null,
     url: URL.createObjectURL(file),
   });
 });
@@ -541,7 +560,25 @@ el.form.addEventListener('submit', async (e) => {
     return;
   }
 
+  if (el.submitBtn.disabled) return;
+  const consent = document.getElementById('voice-consent');
+  if (!consent.checked) {
+    el.formError.textContent = 'Підтвердьте згоду на публікацію голосу.';
+    el.formError.hidden = false;
+    return;
+  }
+  try {
+    localStorage.setItem('atlas.check', '1');
+    localStorage.removeItem('atlas.check');
+    state.clip.key ??= crypto.randomUUID();
+  } catch {
+    el.formError.textContent = 'Для збереження ключа видалення потрібні HTTPS та локальне сховище браузера.';
+    el.formError.hidden = false;
+    return;
+  }
   const fd = new FormData();
+  fd.append('ownershipKey', state.clip.key);
+  fd.append('consent', 'true');
   fd.append('phraseKey', el.mPhrase.value);
   fd.append('phraseText', el.mPhraseText.value.trim());
   fd.append('city', el.mCity.value.trim());
@@ -557,7 +594,11 @@ el.form.addEventListener('submit', async (e) => {
   try {
     el.submitBtn.disabled = true;
     el.submitBtn.textContent = 'Надсилання...';
-    await submitRecording(fd);
+    const saved = await submitRecording(fd);
+    localStorage.setItem('atlas.own.' + saved.id, JSON.stringify({
+      key: state.clip.key, label: saved.phraseText + ' · ' + saved.city
+    }));
+    consent.checked = false;
     el.formSuccess.textContent =
       'Дякуємо! Запис надіслано зі статусом pending і зʼявиться на карті після модерації.';
     el.formSuccess.hidden = false;
@@ -579,7 +620,9 @@ async function bootstrap() {
   const { phrases, live } = await fetchPhrases();
   state.phrases = phrases;
   if (phrases.length > 0) {
-    state.activePhraseKey = phrases[0].id;
+    const key = new URLSearchParams(location.search).get('phrase');
+    state.activePhraseKey = phrases.find(p => p.id === key)?.id || phrases[0].id;
+    state.selectedId = new URLSearchParams(location.search).get('voice');
   }
   updateStatusBadge(live);
   renderPhrases();
@@ -587,3 +630,37 @@ async function bootstrap() {
 }
 
 bootstrap();
+
+document.getElementById('mine').onclick = () => {
+  const list = document.getElementById('owned');
+  list.replaceChildren();
+  const dialog = document.getElementById('personal');
+  dialog.showModal();
+  try {
+    for (const id of Object.keys(localStorage).filter(key => key.startsWith('atlas.own.'))) {
+      const entry = JSON.parse(localStorage.getItem(id));
+      const line = document.createElement('p');
+      const remove = document.createElement('button');
+      remove.className = 'btn-ghost';
+      remove.textContent = 'Видалити';
+      remove.onclick = async () => {
+        if (!confirm('Назавжди видалити цей голос?')) return;
+        const result = await fetch('/api/recordings/' + encodeURIComponent(id.slice(10)), {
+          method:'DELETE', headers:{'X-Owner-Key': entry.key}
+        }).catch(() => null);
+        if (!result?.ok && result?.status !== 404) {
+          remove.textContent = 'Повторити видалення';
+          return;
+        }
+        localStorage.removeItem(id);
+        line.remove();
+        await loadRecordings();
+      };
+      line.append(entry.label, ' ', remove);
+      list.append(line);
+    }
+    if (!list.children.length) list.textContent = 'На цьому пристрої ще немає записів.';
+  } catch {
+    list.textContent = 'Сховище недоступне.';
+  }
+};

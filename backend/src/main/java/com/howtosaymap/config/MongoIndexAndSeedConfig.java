@@ -29,6 +29,11 @@ public class MongoIndexAndSeedConfig {
             mongoTemplate.indexOps(Recording.class)
                 .ensureIndex(new GeospatialIndex("location").typed(GeoSpatialIndexType.GEO_2DSPHERE));
 
+            mongoTemplate.indexOps(Recording.class)
+                .ensureIndex(new Index().on("ownerHash", Sort.Direction.ASC).unique().sparse());
+            mongoTemplate.indexOps(Recording.class)
+                .ensureIndex(new Index().on("audioKey", Sort.Direction.ASC));
+
             // Insert missing phrases on existing databases without resetting edited labels or visibility.
             List<Phrase> phrases = List.of(
                 new Phrase("hello", "Привіт", "Hello", 0, true),

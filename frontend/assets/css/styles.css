@@ -731,3 +731,11 @@ select {
 }
 #voice-credits { overflow-wrap: anywhere; font-size: .8rem; }
 #voice-credits a { color: inherit; text-decoration: underline; }
+
+#personal { max-width:min(92vw,540px); color:#f1f5fc; background:#142334; border:1px solid #445870; border-radius:16px; }
+#personal::backdrop {background:#0009}
+#personal a, .voice-consent a { color:#82d3fb }
+.voice-consent {display:block; margin:14px 0;line-height:1.5}
+.voice-consent input {width:auto}
+[hidden] {display:none!important}
+@media(max-width:640px){.topbar,.brand{flex-wrap:wrap} #mine{padding:4px;font-size:12px}}

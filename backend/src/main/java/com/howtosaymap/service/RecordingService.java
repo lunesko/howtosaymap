@@ -9,6 +9,12 @@ import com.howtosaymap.repository.RecordingRepository;
 import com.howtosaymap.storage.AudioStorageService;
 import java.time.Instant;
 import java.util.List;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.*;
+import org.springframework.data.mongodb.core.FindAndModifyOptions;
+import org.springframework.dao.DuplicateKeyException;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 import org.springframework.data.geo.Box;
 import org.springframework.data.geo.Point;
 import org.springframework.data.mongodb.core.geo.GeoJsonPoint;
@@ -24,11 +30,15 @@ public class RecordingService {
     private final PhraseRepository phraseRepository;
     private final AudioStorageService audioStorageService;
 
+    private final MongoTemplate db;
+
     public RecordingService(
+        MongoTemplate db,
         RecordingRepository recordingRepository,
         PhraseRepository phraseRepository,
         AudioStorageService audioStorageService
     ) {
+        this.db = db;
         this.recordingRepository = recordingRepository;
         this.phraseRepository = phraseRepository;
         this.audioStorageService = audioStorageService;
@@ -57,6 +67,9 @@ public class RecordingService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown phraseKey: " + req.getPhraseKey());
         }
 
+        String hash = hash(req.getOwnershipKey());
+        var previous = recordingRepository.findByOwnerHash(hash);
+        if (previous.isPresent()) return RecordingResponse.from(previous.get());
         AudioStorageService.StoredAudio stored = audioStorageService.store(audioFile);
 
         Recording recording = new Recording();
@@ -66,26 +79,71 @@ public class RecordingService {
         recording.setCity(req.getCity().trim());
         recording.setCountry(req.getCountry().trim());
         // MongoDB GeoJSON Point expects [longitude, latitude]
-        recording.setLocation(new GeoJsonPoint(req.getLng(), req.getLat()));
+        recording.setLocation(new GeoJsonPoint(approximate(req.getLng()), approximate(req.getLat())));
         recording.setLanguage(req.getLanguage().trim());
         recording.setDialect(trimOrNull(req.getDialect()));
         recording.setAudioKey(stored.audioKey());
         recording.setMimeType(stored.mimeType());
-        recording.setDurationMs(req.getDurationMs());
+        recording.setDurationMs(stored.durationMs());
+        recording.setOwnerHash(hash);
+        recording.setConsentAt(Instant.now());
         recording.setSpeakerName(trimOrNull(req.getSpeakerName()));
         // Always enforce pending on the server
         recording.setStatus(RecordingStatus.pending);
         recording.setCreatedAt(Instant.now());
 
-        Recording saved = recordingRepository.save(recording);
-        return RecordingResponse.from(saved);
+        try {
+            return RecordingResponse.from(recordingRepository.insert(recording));
+        } catch (DuplicateKeyException ex) {
+            audioStorageService.delete(stored.audioKey());
+            return RecordingResponse.from(recordingRepository.findByOwnerHash(hash).orElseThrow(() -> ex));
+        } catch (RuntimeException ex) {
+            var existing = recordingRepository.findByOwnerHash(hash);
+            if (existing.isEmpty() || !stored.audioKey().equals(existing.get().getAudioKey())) {
+                audioStorageService.delete(stored.audioKey());
+            }
+            if (existing.isPresent()) return RecordingResponse.from(existing.get());
+            throw ex;
+        }
+    }
+
+    private static double approximate(double coordinate) {
+        return Math.round(coordinate * 100) / 100.0;
+    }
+
+    private static String hash(String token) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                .digest(token.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    public RecordingResponse modify(String id, Update changes) {
+        var updated = db.findAndModify(Query.query(Criteria.where("_id").is(id)), changes,
+            FindAndModifyOptions.options().returnNew(true), Recording.class);
+        if (updated == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        return RecordingResponse.from(updated);
     }
 
     public RecordingResponse updateStatus(String id, RecordingStatus status) {
-        Recording recording = recordingRepository.findById(id)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Recording not found"));
-        recording.setStatus(status);
-        return RecordingResponse.from(recordingRepository.save(recording));
+        return modify(id, new Update().set("status", status).set("reported", false));
+    }
+
+    public void remove(String id, String ownerKey) {
+        var criteria = Criteria.where("_id").is(id);
+        if (ownerKey != null) criteria.and("ownerHash").is(hash(ownerKey));
+        var removed = db.findAndRemove(Query.query(criteria), Recording.class);
+        if (removed == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        audioStorageService.delete(removed.getAudioKey());
+    }
+
+    public void report(String id) {
+        var query = Query.query(Criteria.where("_id").is(id).and("status").is(RecordingStatus.approved));
+        if (db.updateFirst(query, new Update().set("reported", true), Recording.class).getMatchedCount() == 0) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
     }
 
     public List<RecordingResponse> getPendingRecordings() {

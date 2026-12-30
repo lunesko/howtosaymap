@@ -46,6 +46,17 @@ public class CreateRecordingRequest {
     @Size(max = 80)
     private String dialect;
 
+    @jakarta.validation.constraints.AssertTrue
+    private boolean consent;
+    public boolean isConsent() { return consent; }
+    public void setConsent(boolean consent) { this.consent = consent; }
+
+    @NotBlank
+    @jakarta.validation.constraints.Pattern(regexp = "[a-f0-9-]{36}")
+    private String ownershipKey;
+    public String getOwnershipKey() { return ownershipKey; }
+    public void setOwnershipKey(String value) { ownershipKey = value; }
+
     @Min(200)
     @Max(10000)
     private Integer durationMs;

@@ -70,22 +70,56 @@ public class LocalAudioStorageService implements AudioStorageService {
             );
         }
 
-        String ext = EXT_BY_MIME.getOrDefault(baseMime, "webm");
-        String filename = UUID.randomUUID() + "." + ext;
-        String audioKey = "incoming/" + filename;
-        Path target = rootDir.resolve(audioKey).normalize();
-
-        if (!target.startsWith(rootDir)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid storage path");
-        }
-
-        try (InputStream in = file.getInputStream()) {
-            Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
+        String format = switch (baseMime) {
+            case "audio/mp4" -> "mov";
+            case "audio/webm" -> "matroska";
+            default -> EXT_BY_MIME.get(baseMime);
+        };
+        String key = "incoming/" + UUID.randomUUID() + ".wav";
+        Path target = rootDir.resolve(key);
+        Path input = rootDir.resolve(UUID.randomUUID() + ".upload");
+        boolean complete = false;
+        Process process = null;
+        try {
+            file.transferTo(input);
+            process = new ProcessBuilder("ffmpeg", "-nostdin", "-v", "error", "-xerror",
+                "-protocol_whitelist", "file", "-f", format, "-i", input.toString(),
+                "-map", "0:a:0", "-vn", "-map_metadata", "-1", "-ac", "1",
+                "-ar", "16000", "-t", "10.3", "-c:a", "pcm_s16le", "-bitexact", target.toString())
+                .redirectError(ProcessBuilder.Redirect.DISCARD).start();
+            if (!process.waitFor(8, java.util.concurrent.TimeUnit.SECONDS) || process.exitValue() != 0) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid audio");
+            }
+            // Bit-exact PCM WAV has a 44-byte header and 32 bytes per millisecond.
+            long bytes = Files.size(target) - 44;
+            if (bytes < 300 * 32 || bytes > 10000 * 32) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Audio must last 0.3–10 seconds");
+            }
+            complete = true;
+            return new StoredAudio(key, "audio/wav", (int) (bytes / 32));
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Upload interrupted");
         } catch (IOException ex) {
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to store audio file", ex);
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Audio processing failed", ex);
+        } finally {
+            if (process != null && process.isAlive()) process.destroyForcibly();
+            removeFile(input);
+            if (!complete) removeFile(target);
         }
+    }
 
-        return new StoredAudio(audioKey, baseMime);
+    private void removeFile(Path path) {
+        try {
+            Files.deleteIfExists(path);
+        } catch (IOException ex) {
+            throw new IllegalStateException("Audio cleanup failed", ex);
+        }
+    }
+
+    @Override
+    public void delete(String key) {
+        if (key != null) removeFile(rootDir.resolve(sanitizeKey(key)));
     }
 
     @Override

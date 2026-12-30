@@ -20,7 +20,7 @@
       <div class="brand">
         <span class="brand-dot" aria-hidden="true"></span>
         <span>Як кажуть?</span>
-        <span class="brand-sub">/ How to Say?</span>
+        <button type="button" class="btn-ghost" id="mine">Мої записи</button>
       </div>
 
       <div class="topbar-actions">
@@ -71,6 +71,8 @@
               <p class="panel-phonetic" id="insp-phonetic" hidden></p>
               <div class="panel-speaker" id="insp-speaker" hidden></div>
               <small id="voice-credits"></small>
+              <button type="button" class="btn-ghost" id="report" hidden>Поскаржитися</button>
+              <button type="button" class="btn-ghost" id="share">Поділитися</button>
             </div>
 
             <div>
@@ -97,6 +99,10 @@
     </main>
   </div>
 
+  <dialog id="personal"><form method="dialog"><button class="btn-ghost">Закрити</button></form>
+    <h2>Мої записи</h2><p>Ключі видалення зберігаються в цьому браузері.</p>
+    <section id="owned"></section><a href="/privacy.html">Умови та приватність</a>
+  </dialog>
   <!-- Add Voice Modal -->
   <div class="modal-backdrop" id="add-voice-modal" role="dialog" aria-modal="true" aria-labelledby="add-voice-title" hidden>
     <div class="modal-card">
@@ -152,7 +158,7 @@
           </div>
 
           <div class="field full">
-            <label>Голос (до 8 секунд, до 500 КБ) *</label>
+            <label>Голос (до 10 секунд, до 1 МБ) *</label>
             <div class="recorder-box">
               <div class="recorder-actions">
                 <button type="button" class="btn-primary" id="rec-start-btn">● Записати з мікрофона</button>
@@ -173,6 +179,10 @@
           </div>
         </div>
 
+        <label class="voice-consent"><input type="checkbox" id="voice-consent" required>
+          Це мій голос. Дозволяю зберігати запис і після перевірки публікувати його на мапі.
+          <a href="/privacy.html" target="_blank" rel="noopener">Умови та приватність</a>
+        </label>
         <div class="form-alert error" id="form-error" hidden></div>
         <div class="form-alert success" id="form-success" hidden></div>
 
