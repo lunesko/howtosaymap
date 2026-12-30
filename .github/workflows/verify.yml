@@ -1,5 +1,9 @@
 name: Verify voice atlas
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -17,7 +21,8 @@ jobs:
         run: |
           export ADMIN_TOKEN="$(openssl rand -hex 32)"
           docker compose up -d --build
-          python3 tests/moderation.py
+          CHECK_BACKUP=1 python3 tests/moderation.py
+          bash ops/health.sh
           npm install --prefix tests --no-save --ignore-scripts playwright@1.56.1
           node tests/browser.mjs
       - name: Show diagnostics on failure

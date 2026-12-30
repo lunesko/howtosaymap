@@ -2,6 +2,8 @@
 import io
 import json
 import os
+import tempfile
+import subprocess
 import time
 import uuid
 import wave
@@ -76,6 +78,19 @@ assert call(audio).startswith(b'RIFF')
 assert row['id'] in [r['id'] for r in json.loads(call('recordings?phraseKey=hello'))]
 call(item+'/report','POST', b'')
 assert json.loads(call('admin/recordings?filter=reported',headers=admin))['counts']['reported'] >= 1
+if os.getenv('CHECK_BACKUP') == '1':
+    with tempfile.TemporaryDirectory() as parent:
+        dest = parent + '/backup'
+        subprocess.run(['bash', 'ops/backup.sh', dest], check=True)
+        subprocess.run(['bash', 'ops/restore-check.sh', dest], check=True)
+        for attempt in range(30):
+            try:
+                assert call(audio).startswith(b'RIFF')
+                break
+            except (URLError, AssertionError):
+                time.sleep(2)
+        else:
+            raise RuntimeError('Recording unavailable after restart')
 moderate('rejected')
 call(audio, expected=404)
 call(item, 'DELETE', headers={'X-Owner-Key':str(uuid.uuid4())}, expected=404)

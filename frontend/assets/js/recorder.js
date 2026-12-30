@@ -122,7 +122,7 @@ export class VoiceRecorder {
         this.cleanup();
 
         if (durationMs < MIN_DURATION_MS) {
-          reject(new Error('Запис занадто короткий. Говоріть хоча б 0.5 секунди.'));
+          reject(new Error('Запис занадто короткий. Говоріть хоча б 0.3 секунди.'));
           return;
         }
         if (blob.size > MAX_AUDIO_BYTES) {

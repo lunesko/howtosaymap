@@ -1,27 +1,42 @@
 # Як кажуть? / How to Say?
 
-Жива звукова енциклопедія мов і діалектів: обери фразу, натисни на місто на карті та почуй голос носія.
+Інтерактивна карта живих голосів на Leaflet, Spring Boot 3, Java 21 і MongoDB 7.
+Архівні записи мають окремі джерела, авторів і ліцензії у frontend/assets/js/atlas.js.
+Користувацькі записи зберігаються у томі uploads_data та проходять модерацію.
 
-## Стек MVP
+## Запуск
 
-- **Frontend:** HTML / CSS / Vanilla JS (`frontend/`), карта Leaflet + CARTO Dark Matter, запис через `MediaRecorder` (`audio/webm` / `audio/mp4`). Промо-лендинг доступний на `/promo.html`.
-- **Backend:** Java 21 + Spring Boot 3 (`backend/`) — REST API `/api/phrases`, `/api/recordings`, `/api/audio/{filename}`, `/api/admin/recordings/...`.
-- **Database:** MongoDB 7+ (`phrases`, `recordings` з геоіндексом `2dsphere`).
-- **Storage:** локальне сховище `LocalAudioStorageService` (`./uploads/incoming/`) за інтерфейсом `AudioStorageService`.
-
-## Швидкий запуск (Docker Compose)
+Встановіть Docker Compose v2. Для першого запуску створіть локальний .env з правами 600.
+Збережіть токен у менеджері паролів. Для наступних запусків використовуйте наявний .env.
 
 ```bash
+umask 077
+test -e .env || printf 'ADMIN_TOKEN=%s\n' "$(openssl rand -hex 32)" > .env
 docker compose up -d --build
+bash ops/health.sh
 ```
 
-- Фронтенд + API: `http://localhost`
-- Промо-сторінка: `http://localhost/promo.html`
-- Модерація запису (приклад):
+Після запуску API відкрийте http://127.0.0.1:8088/ і http://127.0.0.1:8088/admin/.
+Увійдіть у панель за допомогою ADMIN_TOKEN. Перевірте текст, місце і звук та схваліть або відхиліть запис.
+Користувач може видалити свій внесок через «Мої записи» у початковому браузері.
+Файли обсягом до 1 МБ декодуються у моно PCM WAV тривалістю 0,3–10 секунд.
+Серверний каталог поповнюється під час запуску. Модерація опрацьовує внески користувачів, а архівний каталог оновлюється в Git.
 
-```bash
-curl -X PATCH http://localhost/api/admin/recordings/<ID> \
-  -H "X-Admin-Token: changeme-dev-token" \
-  -H "Content-Type: application/json" \
-  -d '{"status":"approved"}'
-```
+## HTTPS та експлуатація
+
+Використовуйте домен під своїм керуванням з DNS на адресу сервера. Приклад для Caddy на хості є в ops/Caddyfile.
+Якщо сервер вже обслуговує інші сайти, додайте окремий віртуальний хост у наявний HTTPS-проксі.
+Зовнішній проксі має обмежувати запити за IP клієнта. Внутрішній Nginx обмежує запити за адресою безпосереднього відправника, яка може бути спільною для всіх.
+Публічний сайт потребує HTTPS для доступу до мікрофона.
+
+Плануйте запуск bash ops/backup.sh /private/backups/NEW_DIRECTORY у період низького трафіку.
+Сценарій призупиняє backend на час копіювання і запускає його знову. Переносьте копії в захищене сховище поза сервером.
+Перевіряйте копію командою bash ops/restore-check.sh /private/backups/NEW_DIRECTORY.
+Вона створює ізольовану тимчасову MongoDB та звіряє аудіофайли.
+Для моніторингу використовуйте bash ops/health.sh https://howtosaymap.com з зовнішнього вузла.
+Перед оновленням збережіть попередній SHA і перевірену копію. Повторіть docker compose up -d --build з нового checkout і перевірте health.sh.
+
+## Перевірки
+
+GitHub Actions запускає tests/moderation.py та tests/browser.mjs на тимчасовому стеку.
+Браузерний тест використовує Chrome з тестовим мікрофоном. Справжні голоси в тести не завантажуються.
