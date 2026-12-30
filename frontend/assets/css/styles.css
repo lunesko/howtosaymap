@@ -739,3 +739,14 @@ select {
 .voice-consent input {width:auto}
 [hidden] {display:none!important}
 @media(max-width:640px){.topbar,.brand{flex-wrap:wrap} #mine{padding:4px;font-size:12px}}
+
+.voice-group { display:grid; place-items:center; color:white; background:#18526e; border:2px solid #9ae9ff; border-radius:50%; font-weight:700; }
+.voice-group.selected { background:#873f30; border-color:#ffb69a; }
+.voice-choices { max-height:200px; overflow:auto; display:grid; gap:5px; }
+.voice-choices button { text-align:left; padding:10px; background:#e6f1fa; color:#132739; border:0; border-radius:6px; cursor:pointer; }
+#translator { background:#142334; color:#f1f5fc; width:min(94vw,430px); border:1px solid #57718d; border-radius:14px; }
+#translator::backdrop { background:#0009; }
+#translation label { display:grid; gap:5px; margin-top:12px; }
+#translation input,#translation select { color:inherit; background:#20344c; border:1px solid #597994; padding:10px; border-radius:7px; }
+#translated { font-size:1.2rem; overflow-wrap:anywhere; }
+.player-row { flex-wrap:wrap }

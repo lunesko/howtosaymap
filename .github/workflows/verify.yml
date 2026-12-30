@@ -18,6 +18,8 @@ jobs:
           export ADMIN_TOKEN="$(openssl rand -hex 32)"
           docker compose up -d --build
           python3 tests/moderation.py
+          npm install --prefix tests --no-save --ignore-scripts playwright@1.56.1
+          node tests/browser.mjs
       - name: Show diagnostics on failure
         if: failure()
         run: ADMIN_TOKEN=diagnostic-placeholder docker compose logs --tail 80 backend nginx

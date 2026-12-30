@@ -3,6 +3,7 @@ import { createPickerMap, createWorldMap } from './map.js';
 import { MAX_AUDIO_BYTES, VoiceRecorder, isRecordingSupported } from './recorder.js';
 
 const CITY_PRESETS = [
+  { city: 'Харків', country: 'Україна', lat: 50, lng: 36.23, language: 'uk-UA' },
   { city: 'Київ', country: 'Україна', lat: 50.4501, lng: 30.5234, language: 'uk-UA' },
   { city: 'Львів', country: 'Україна', lat: 49.8397, lng: 24.0297, language: 'uk-UA' },
   { city: 'Ужгород', country: 'Україна', lat: 48.6208, lng: 22.2879, language: 'uk-UA' },
@@ -82,6 +83,17 @@ const el = {
   submitBtn: document.getElementById('submit-voice-btn'),
 };
 
+let continuous = false;
+const sequence = document.getElementById('sequence');
+sequence.onclick = () => {
+  if (continuous) { stopPlayback(); return; }
+  if (!state.filtered.length) return;
+  stopPlayback();
+  continuous = true;
+  sequence.textContent = 'Зупинити всі';
+  togglePlay();
+};
+
 const worldMap = createWorldMap(el.mapContainer, (rec) => {
   selectRecording(rec.id);
 });
@@ -133,6 +145,8 @@ function animateWaveform() {
 }
 
 function stopPlayback() {
+  continuous = false;
+  sequence.textContent = 'Слухати всі';
   if (state.audioEl) {
     state.audioEl.onerror = state.audioEl.onended = null;
     state.audioEl.pause();
@@ -186,6 +200,15 @@ async function togglePlay() {
     }
 
     audio.onended = () => {
+      if (state.audioEl !== audio) return;
+      const index = state.filtered.findIndex(r => r.id === rec.id);
+      if (continuous && index >= 0 && index + 1 < state.filtered.length) {
+        selectRecording(state.filtered[index + 1].id);
+        continuous = true;
+        sequence.textContent = 'Зупинити всі';
+        togglePlay();
+        return;
+      }
       stopPlayback();
       el.audioStatus.textContent = 'Прослухано';
     };
@@ -245,6 +268,21 @@ function applyFilter() {
     dictionary.append(option);
   }
   dictionary.hidden = !dictionary.options.length;
+  dictionary.onchange = () => {
+    const code = dictionary.selectedOptions[0].lang;
+    const match = state.recordings.find(r => r.language.split('-')[0] === code);
+    if (match) {
+      state.searchQuery = '';
+      el.filterInput.value = '';
+      applyFilter();
+      selectRecording(match.id);
+      dictionary.value = code.toUpperCase() + ' · ' + phrase.words[code];
+    } else {
+      openModal();
+      el.mLanguage.value = code;
+      el.mPhraseText.value = phrase.words[code];
+    }
+  };
   const q = matchingPhrase(state.searchQuery) ? '' : state.searchQuery.trim().toLowerCase();
   state.filtered = !q
     ? state.recordings
@@ -278,7 +316,8 @@ function renderWorkspace() {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `city-pill ${rec.id === state.selectedId ? 'active' : ''}`;
-    btn.textContent = rec.city;
+    btn.textContent = state.filtered.some(other => other !== rec && other.city === rec.city)
+      ? rec.city + ' · ' + (rec.speakerName || rec.language) : rec.city;
     btn.addEventListener('click', () => selectRecording(rec.id));
     el.cityStrip.appendChild(btn);
   });
@@ -619,6 +658,9 @@ async function bootstrap() {
   initPresets();
   const { phrases, live } = await fetchPhrases();
   state.phrases = phrases;
+  const options = document.getElementById('phrase-options');
+  const words = new Set(phrases.flatMap(p => [p.labelUk,p.labelEn,...Object.values(p.words || {}),...(p.aliases || [])]));
+  options.replaceChildren(...[...words].map(word => new Option(word,word)));
   if (phrases.length > 0) {
     const key = new URLSearchParams(location.search).get('phrase');
     state.activePhraseKey = phrases.find(p => p.id === key)?.id || phrases[0].id;
@@ -662,5 +704,56 @@ document.getElementById('mine').onclick = () => {
     if (!list.children.length) list.textContent = 'На цьому пристрої ще немає записів.';
   } catch {
     list.textContent = 'Сховище недоступне.';
+  }
+};
+
+const from = document.getElementById('from');
+const to = document.getElementById('to');
+const output = document.getElementById('translated');
+const source = document.getElementById('source-text');
+const languages = new Intl.DisplayNames(['uk'], {type:'language'});
+for (const code of ['uk','en','pl','de','fr','es','it','pt','ja','zh','hi','sw','tr','ar','ru']) {
+  for (const select of [from,to]) select.add(new Option(languages.of(code),code));
+}
+to.value = 'en';
+function suggestLanguage() {
+  const word = source.value.toLowerCase().trim();
+  const phrase = matchingPhrase(word);
+  const detected = Object.entries(phrase?.words || {}).find(([,text]) => text.toLowerCase() === word);
+  if (detected) from.value = detected[0];
+  else if (/[а-яіїєґ]/i.test(word)) from.value = /[ыэъё]/i.test(word) ? 'ru' : 'uk';
+  else if (/[a-z]/i.test(word)) from.value = 'en';
+  if (to.value === from.value) to.value = from.value === 'uk' ? 'en' : 'uk';
+}
+source.onchange = suggestLanguage;
+document.getElementById('translate').onclick = () => {
+  source.value = el.filterInput.value || state.phrases.find(p=>p.id === state.activePhraseKey)?.labelUk || '';
+  suggestLanguage();
+  output.textContent = '';
+  document.getElementById('translator').showModal();
+};
+document.getElementById('translation').onsubmit = async event => {
+  event.preventDefault();
+  const text = source.value.trim();
+  const phrase = matchingPhrase(text);
+  if (phrase?.words?.[to.value]) {
+    output.textContent = phrase.words[to.value];
+    return;
+  }
+  const button = event.target.querySelector('button');
+  button.disabled = true;
+  output.textContent = 'Перекладаємо…';
+  const params = new URLSearchParams({q:text,langpair:from.value+'|'+to.value});
+  try {
+    const response = await fetch('https://api.mymemory.translated.net/get?'+params, {
+      signal:AbortSignal.timeout(9000),referrerPolicy:'no-referrer'
+    });
+    const result = await response.json();
+    if (!response.ok || Number(result.responseStatus) !== 200 || !result.responseData?.translatedText) throw Error();
+    output.textContent = result.responseData.translatedText + ' · MyMemory';
+  } catch {
+    output.textContent = 'Сервіс перекладу недоступний. Спробуйте ще раз.';
+  } finally {
+    button.disabled = false;
   }
 };
