@@ -5,15 +5,17 @@ docker run --rm -v "$PWD/ops/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2.10.2-alp
 bash ops/package.sh "$GITHUB_SHA"
 docker compose down
 docker network create howtosaymaps-edge
-export COMPOSE_FILE=compose.prod.yml RELEASE="$GITHUB_SHA"
-trap 'docker compose down' EXIT
-docker compose up -d
-for i in {1..36}; do
-  if bash ops/health.sh 2>/dev/null; then
-    docker run --rm --network howtosaymaps-edge busybox wget -qO- http://atlas-web/api/phrases/hello/details | grep -q hasAudio
-    exit 0
-  fi
-  sleep 3
-done
-docker compose logs --tail 40
-exit 1
+# Rehearse the server side in a disposable home on the runner.
+archive=$PWD/release.tar
+(
+  unset ADMIN_TOKEN
+  export HOME="$(mktemp -d)"
+  mkdir -p "$HOME/howtosaymaps/releases/test"
+  cd "$HOME/howtosaymaps/releases/test"
+  tar xf "$archive"
+  trap 'COMPOSE_FILE=compose.prod.yml docker compose down' EXIT
+  bash ops/deploy.sh "$GITHUB_SHA"
+  test -L "$HOME/howtosaymaps/current"
+  docker run --rm --network howtosaymaps-edge busybox wget -qO- http://atlas-web/api/phrases/hello/details > response.json
+  grep -q hasAudio response.json
+)

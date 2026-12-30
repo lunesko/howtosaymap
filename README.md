@@ -40,3 +40,43 @@ bash ops/health.sh
 
 GitHub Actions запускає tests/moderation.py та tests/browser.mjs на тимчасовому стеку.
 Браузерний тест використовує Chrome з тестовим мікрофоном. Справжні голоси в тести не завантажуються.
+
+## howtosaymaps.com на спільному VPS
+
+Для окремого сервера не використовуйте цю схему. Тут TLS завершує наявний Caddy магазину.
+Потрібні Linux x86_64, Docker Compose v2, bash, curl, python3, openssl, ss та flock.
+Перевірте free -h, df -h /, uptime, docker stats --no-stream та docker ps на VPS.
+Для першого запуску скрипт перевіряє 4 GiB доступної RAM, 8 GiB диска Docker і вільний 8088.
+Контейнери мають сумарний ліміт 2944 MiB та 2 CPU. Перевіряйте місце під копії й образи.
+
+1. Створіть мережу на сервері один раз командою docker network create howtosaymaps-edge.
+2. Підготуйте окрему гілку магазину. У корені магазину виконайте git apply --check /path/to/ops/shop-edge.patch,
+   потім git apply /path/to/ops/shop-edge.patch. Перевірте diff та збережіть його у репозиторії магазину.
+   Патч додає до мережі лише Caddy. Заплануйте коротку перерву для його перестворення після запуску карти.
+3. В Actions репозиторію карти додайте змінні VPS_HOST, VPS_USER, за потреби VPS_PORT (типово 22).
+   Використовуйте окремий SSH-ключ та перевірений запис known_hosts з консолі сервера.
+   Секрети ATLAS_DEPLOY_KEY і ATLAS_KNOWN_HOSTS містять приватний ключ та запис хоста відповідно.
+   Обліковий запис має працювати з Docker. Доступ до системного Docker надає фактичні права root.
+   Обмежте права запису у main та перевіряйте зміни workflow перед об'єднанням.
+4. Встановіть змінну ATLAS_DEPLOY=true лише після перевірки VPS. Запустіть Verify voice atlas на main.
+   Наступні push у main після успішного CI запускають розгортання. Образи збираються у GitHub.
+   На VPS перевірте cd ~/howtosaymaps/current && bash ops/health.sh. Токен зберігається у ~/howtosaymaps/.env.
+5. У GoDaddy встановіть A для @ на IPv4 VPS і CNAME для www на howtosaymaps.com.
+   Перевірте старі A та AAAA. Збережіть поштові записи. Перевірте доступність портів 80 і 443.
+6. Перевірте конфігурацію магазину з його робочої директорії та застосуйте зміни лише до Caddy.
+   Використовуйте ті самі параметри Compose та env, що й під час деплою магазину.
+   Приклад з кореня репозиторію магазину:
+
+```bash
+docker compose -f docker/docker-compose.prod.yml config -q
+docker compose -f docker/docker-compose.prod.yml run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile
+docker compose -f docker/docker-compose.prod.yml up -d --no-deps --force-recreate caddy
+curl -fsS https://tomatnasprava.com.ua/health.php
+curl -fsSI https://www.howtosaymaps.com/
+```
+
+Caddy автоматично отримує сертифікати. З репозиторію карти виконайте bash ops/health.sh https://howtosaymaps.com.
+Якщо магазин недоступний, поверніть попередні файли магазину та перестворіть тільки Caddy.
+Для оновлень карти передбачена копія у ~/howtosaymaps/backups і повторний запуск попередніх образів
+при помилці локальної перевірки. Дані автоматично не відкочуються. Для ручних команд з current
+задайте export COMPOSE_FILE=compose.prod.yml. Перенесіть копії за межі VPS.
