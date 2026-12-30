@@ -1,0 +1,30 @@
+--- a/docker/docker-compose.prod.yml
++++ b/docker/docker-compose.prod.yml
+@@ -66,8 +66,12 @@
+       - caddy-config:/config
+     networks:
+       - app-network
++      - atlas-edge
+ 
+ networks:
++  atlas-edge:
++    external: true
++    name: howtosaymaps-edge
+   app-network:
+     name: tomatnasprava-network
+ 
+--- a/docker/Caddyfile
++++ b/docker/Caddyfile
+@@ -20,3 +20,12 @@
+         format console
+     }
+ }
++
++www.howtosaymaps.com {
++    redir https://howtosaymaps.com{uri} permanent
++}
++
++howtosaymaps.com {
++    encode zstd gzip
++    reverse_proxy atlas-web:80
++}

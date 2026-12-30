@@ -1,4 +1,8 @@
-howtosaymap.com {
-    reverse_proxy 127.0.0.1:8088
-    encode gzip
+www.howtosaymaps.com {
+    redir https://howtosaymaps.com{uri} permanent
+}
+
+howtosaymaps.com {
+    encode zstd gzip
+    reverse_proxy atlas-web:80
 }

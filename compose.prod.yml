@@ -1,0 +1,53 @@
+name: howtosaymaps
+x-defaults: &defaults
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "3"}
+
+services:
+  mongo:
+    <<: *defaults
+    image: mongo:7
+    command: ["mongod", "--bind_ip_all", "--wiredTigerCacheSizeGB", "0.5"]
+    mem_limit: 1536m
+    cpus: 0.75
+    volumes:
+      - mongo_data:/data/db
+
+  backend:
+    <<: *defaults
+    image: howtosaymaps-backend:${RELEASE:?}
+    mem_limit: 1280m
+    cpus: 1.0
+    depends_on: [mongo]
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/howtosaymap
+      UPLOAD_DIR: /app/uploads
+      JAVA_TOOL_OPTIONS: "-Xmx640m -XX:ActiveProcessorCount=1"
+      ADMIN_TOKEN: ${ADMIN_TOKEN:?}
+    volumes:
+      - uploads_data:/app/uploads
+
+  nginx:
+    <<: *defaults
+    image: howtosaymaps-nginx:${RELEASE:?}
+    mem_limit: 128m
+    cpus: 0.25
+    depends_on: [backend]
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "127.0.0.1:8088:80"
+    networks:
+      default: {}
+      edge:
+        aliases: [atlas-web]
+
+networks:
+  edge:
+    external: true
+    name: howtosaymaps-edge
+volumes:
+  mongo_data:
+  uploads_data:

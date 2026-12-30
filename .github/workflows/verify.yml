@@ -4,6 +4,9 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+concurrency:
+  group: atlas-${{ github.ref }}
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
@@ -25,6 +28,16 @@ jobs:
           bash ops/health.sh
           npm install --prefix tests --no-save --ignore-scripts playwright@1.56.1
           node tests/browser.mjs
+          bash ops/verify-release.sh
+      - name: Deploy verified main to Contabo
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.ATLAS_DEPLOY == 'true'
+        env:
+          VPS_HOST: ${{ vars.VPS_HOST }}
+          VPS_USER: ${{ vars.VPS_USER }}
+          VPS_PORT: ${{ vars.VPS_PORT }}
+          DEPLOY_KEY: ${{ secrets.ATLAS_DEPLOY_KEY }}
+          KNOWN_HOSTS: ${{ secrets.ATLAS_KNOWN_HOSTS }}
+        run: bash ops/send.sh
       - name: Show diagnostics on failure
         if: failure()
         run: ADMIN_TOKEN=diagnostic-placeholder docker compose logs --tail 80 backend nginx
