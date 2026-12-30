@@ -13,8 +13,19 @@ public class PhraseController {
 
     private final PhraseRepository phraseRepository;
 
-    public PhraseController(PhraseRepository phraseRepository) {
+    private final com.howtosaymap.service.PhraseDetails details;
+
+    public PhraseController(PhraseRepository phraseRepository, com.howtosaymap.service.PhraseDetails details) {
+        this.details = details;
         this.phraseRepository = phraseRepository;
+    }
+
+    @GetMapping("/{key}/details")
+    public com.howtosaymap.service.PhraseDetails.Details details(
+            @org.springframework.web.bind.annotation.PathVariable String key) {
+        return details.get(phraseRepository.findById(key).filter(Phrase::isActive)
+            .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.NOT_FOUND)));
     }
 
     @GetMapping

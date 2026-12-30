@@ -91,6 +91,14 @@ function card(row) {
     label.append(input);
     form.append(label);
   }
+  const scope = document.createElement('select');
+  scope.name = 'scope';
+  scope.setAttribute('aria-label','Тип місця');
+  for (const [key,name] of Object.entries({city:'Місто',region:'Регіон',country:'Країна',area:'Мовний ареал'})) {
+    scope.add(new Option(name,key));
+  }
+  scope.value = row.scope || 'city';
+  form.append(scope);
   const save = document.createElement('button');
   save.textContent = 'Зберегти';
   form.append(save);

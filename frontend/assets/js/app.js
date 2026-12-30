@@ -1,3 +1,4 @@
+import {scopeLabels,variantLabel} from './atlas.js';
 import { fetchPhrases, fetchRecordings, submitRecording } from './api.js';
 import { createPickerMap, createWorldMap } from './map.js';
 import { MAX_AUDIO_BYTES, VoiceRecorder, isRecordingSupported } from './recorder.js';
@@ -18,6 +19,7 @@ const state = {
   phrases: [],
   activePhraseKey: 'good_morning',
   recordings: [],
+  translations: [],
   filtered: [],
   selectedId: null,
   searchQuery: '',
@@ -258,30 +260,35 @@ function renderPhrases() {
 }
 
 function applyFilter() {
-  const phrase = state.phrases.find(p => p.id === state.activePhraseKey);
   const dictionary = document.getElementById('dictionary');
-  dictionary.replaceChildren();
-  for (const [lang, word] of Object.entries(phrase?.words || {})) {
-    const option = document.createElement('option');
-    option.lang = lang;
-    option.textContent = lang.toUpperCase() + ' · ' + word;
-    dictionary.append(option);
-  }
-  dictionary.hidden = !dictionary.options.length;
-  dictionary.onchange = () => {
-    const code = dictionary.selectedOptions[0].lang;
-    const match = state.recordings.find(r => r.language.split('-')[0] === code);
-    if (match) {
+  dictionary.replaceChildren(new Option('Переклади · ' + state.translations.length,''));
+  const variants = document.getElementById('variants');
+  variants.replaceChildren();
+  state.translations.forEach((term,index) => {
+    dictionary.add(new Option(variantLabel(term),String(index)));
+    const item = document.createElement('button');
+    item.className = 'btn-ghost';
+    item.textContent = (term.hasAudio ? '▶ ' : '🎙 ') + variantLabel(term);
+    item.onclick = () => choose(term);
+    variants.append(item);
+  });
+  function choose(term) {
+    const match = state.recordings.find(r => r.id === term.recordingId);
+    if (term.hasAudio && match) {
       state.searchQuery = '';
       el.filterInput.value = '';
       applyFilter();
       selectRecording(match.id);
-      dictionary.value = code.toUpperCase() + ' · ' + phrase.words[code];
+      togglePlay();
     } else {
       openModal();
-      el.mLanguage.value = code;
-      el.mPhraseText.value = phrase.words[code];
+      el.mLanguage.value = term.language;
+      el.mPhraseText.value = term.text;
     }
+  }
+  dictionary.onchange = () => {
+    if (dictionary.value !== '') choose(state.translations[Number(dictionary.value)]);
+    dictionary.value = '';
   };
   const q = matchingPhrase(state.searchQuery) ? '' : state.searchQuery.trim().toLowerCase();
   state.filtered = !q
@@ -335,9 +342,9 @@ function renderWorkspace() {
   el.panelEmpty.hidden = true;
 
   const phrase = state.phrases.find((p) => p.id === state.activePhraseKey);
-  el.inspMeta.textContent = `${rec.country} · ${rec.language}`;
+  el.inspMeta.textContent = [scopeLabels[rec.scope], rec.country !== rec.city ? rec.country : '', rec.languageUk].filter(Boolean).join(' · ');
   el.inspCity.textContent = rec.city;
-  el.inspDialect.textContent = rec.dialect || 'Локальна вимова';
+  el.inspDialect.textContent = rec.dialect || rec.languageEn;
   el.inspSource.textContent = phrase
     ? `Фраза: «${phrase.labelUk}» (${phrase.labelEn})`
     : `Фраза: ${rec.phraseKey}`;
@@ -396,18 +403,27 @@ async function loadRecordings() {
   stopPlayback();
   const wanted = state.selectedId;
   state.recordings = [];
+  state.translations = [];
   applyFilter();
-  const { recordings, live } = await fetchRecordings(state.activePhraseKey);
+  let data;
+  try {
+    data = await fetchRecordings(state.activePhraseKey);
+  } catch {
+    if (version === loadVersion) updateStatusBadge(false);
+    return;
+  }
+  const {recordings, translations} = data;
   if (version !== loadVersion) return;
+  state.translations = translations;
   state.selectedId = wanted;
   state.recordings = recordings;
-  updateStatusBadge(live);
+  updateStatusBadge(true);
   applyFilter();
 }
 
 function updateStatusBadge(live) {
   el.statusPill.classList.toggle('live', live);
-  el.statusText.textContent = live ? 'Spring + MongoDB' : 'Локальна збірка голосів';
+  el.statusText.textContent = live ? 'Spring + MongoDB' : 'Помилка API · Оновити';
 }
 
 function setClip(clip) {
@@ -429,6 +445,7 @@ function openModal() {
   el.formError.hidden = true;
   el.formSuccess.hidden = true;
   el.mPhrase.value = state.activePhraseKey;
+  el.mPhraseText.value = '';
   el.modal.hidden = false;
 
   if (!isRecordingSupported()) {
@@ -451,7 +468,10 @@ function openModal() {
 }
 
 function closeModal() {
+  if (el.submitBtn.disabled) return;
   state.recorder?.cleanup();
+  setClip(null);
+  document.getElementById('voice-consent').checked = false;
   el.recStartBtn.hidden = false;
   el.recStopBtn.hidden = true;
   el.micMeter.hidden = true;
@@ -470,6 +490,7 @@ function initPresets() {
     btn.className = 'city-pill';
     btn.textContent = p.city;
     btn.addEventListener('click', () => {
+      document.getElementById('m-scope').value = 'city';
       el.mCity.value = p.city;
       el.mCountry.value = p.country;
       el.mLanguage.value = p.language;
@@ -621,6 +642,7 @@ el.form.addEventListener('submit', async (e) => {
   fd.append('phraseKey', el.mPhrase.value);
   fd.append('phraseText', el.mPhraseText.value.trim());
   fd.append('city', el.mCity.value.trim());
+  fd.append('scope', document.getElementById('m-scope').value);
   fd.append('country', el.mCountry.value.trim());
   fd.append('lat', String(state.pickedLat));
   fd.append('lng', String(state.pickedLng));
@@ -633,9 +655,10 @@ el.form.addEventListener('submit', async (e) => {
   try {
     el.submitBtn.disabled = true;
     el.submitBtn.textContent = 'Надсилання...';
+    const sentKey = state.clip.key;
     const saved = await submitRecording(fd);
     localStorage.setItem('atlas.own.' + saved.id, JSON.stringify({
-      key: state.clip.key, label: saved.phraseText + ' · ' + saved.city
+      key: sentKey, label: saved.phraseText + ' · ' + saved.city
     }));
     consent.checked = false;
     el.formSuccess.textContent =
@@ -671,7 +694,8 @@ async function bootstrap() {
   await loadRecordings();
 }
 
-bootstrap();
+el.statusPill.onclick = () => { if (!el.statusPill.classList.contains('live')) location.reload(); };
+bootstrap().catch(() => updateStatusBadge(false));
 
 document.getElementById('mine').onclick = () => {
   const list = document.getElementById('owned');

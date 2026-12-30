@@ -20,6 +20,14 @@ try {
   const page = await context.newPage();
   await page.goto('/');
   await page.locator('#city-strip button').first().waitFor();
+  await page.locator('#recording-panel summary').click();
+  await page.locator('#variants button',{hasText:'Salut · неформально'}).click();
+  assert.equal(await page.inputValue('#m-phrase-text'),'Salut');
+  assert.equal(await page.inputValue('#m-language'),'fr');
+  await page.click('#close-modal-btn');
+  await page.locator('#variants button',{hasText:'Bonjour · нейтрально'}).click();
+  assert.equal(await page.textContent('#insp-phrase'),'Bonjour');
+  await page.locator('#recording-panel summary').click();
   await page.fill('#phrase-filter-input','Gracias');
   await page.locator('#phrase-chips .active',{hasText:'Дякую'}).waitFor();
   await page.fill('#phrase-filter-input','Hello');

@@ -750,3 +750,7 @@ select {
 #translation input,#translation select { color:inherit; background:#20344c; border:1px solid #597994; padding:10px; border-radius:7px; }
 #translated { font-size:1.2rem; overflow-wrap:anywhere; }
 .player-row { flex-wrap:wrap }
+
+#variants {display:grid; gap:6px; max-height:230px; overflow:auto; margin-top:8px}
+#variants button {text-align:left; white-space:normal; justify-content:flex-start}
+.recording-panel summary {cursor:pointer}

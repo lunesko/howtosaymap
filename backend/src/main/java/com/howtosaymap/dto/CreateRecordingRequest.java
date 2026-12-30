@@ -24,6 +24,9 @@ public class CreateRecordingRequest {
     @NotBlank(message = "city is required")
     @Size(min = 1, max = 60)
     private String city;
+    private com.howtosaymap.model.Recording.Scope scope = com.howtosaymap.model.Recording.Scope.city;
+    public com.howtosaymap.model.Recording.Scope getScope() { return scope; }
+    public void setScope(com.howtosaymap.model.Recording.Scope value) { this.scope = value; }
 
     @NotBlank(message = "country is required")
     @Size(min = 1, max = 60)

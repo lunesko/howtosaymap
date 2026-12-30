@@ -8,6 +8,17 @@ public class Phrase {
 
     @Id
     private String id;
+    private java.util.Map<String,String> words = new java.util.LinkedHashMap<>();
+    private java.util.List<String> aliases = java.util.List.of();
+
+    public java.util.Map<String,String> getWords() {
+        var labels = new java.util.LinkedHashMap<>(words);
+        labels.put("uk",labelUk);
+        labels.put("en",labelEn);
+        return labels;
+    }
+    public java.util.List<String> getAliases() { return aliases; }
+
     private String labelUk;
     private String labelEn;
     private int sortOrder;

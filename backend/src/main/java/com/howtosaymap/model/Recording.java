@@ -17,6 +17,10 @@ public class Recording {
     private String phraseKey;
     private String phraseText;
     private String phonetic;
+    public enum Scope { city, region, country, area }
+    private Scope scope = Scope.city;
+    public Scope getScope() { return scope == null ? Scope.city : scope; }
+    public void setScope(Scope value) { scope = value; }
     private String city;
     private String country;
 
