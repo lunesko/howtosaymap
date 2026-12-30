@@ -7,7 +7,7 @@ spring:
   data:
     mongodb:
       uri: ${MONGODB_URI:mongodb://localhost:27017/howtosaymap}
-      auto-index-creation: true
+      auto-index-creation: false
   servlet:
     multipart:
       enabled: true
@@ -18,6 +18,6 @@ app:
   storage:
     upload-dir: ${UPLOAD_DIR:./uploads}
   admin:
-    token: ${ADMIN_TOKEN:changeme-dev-token}
+    token: ${ADMIN_TOKEN}
   cors:
-    allowed-origins: ${CORS_ALLOWED_ORIGINS:*}
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:}

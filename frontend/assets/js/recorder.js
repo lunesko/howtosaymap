@@ -1,6 +1,6 @@
 export const MIN_DURATION_MS = 300;
-export const MAX_DURATION_MS = 8000;
-export const MAX_AUDIO_BYTES = 500 * 1024;
+export const MAX_DURATION_MS = 10000;
+export const MAX_AUDIO_BYTES = 1024 * 1024;
 
 const MIME_CANDIDATES = [
   'audio/webm;codecs=opus',
@@ -102,7 +102,7 @@ export class VoiceRecorder {
         .catch((err) => {
           this.onError?.(err instanceof Error ? err : new Error(String(err)));
         });
-    }, MAX_DURATION_MS);
+    }, MAX_DURATION_MS - 150);
   }
 
   stop() {
@@ -122,11 +122,11 @@ export class VoiceRecorder {
         this.cleanup();
 
         if (durationMs < MIN_DURATION_MS) {
-          reject(new Error('Запис занадто короткий. Говоріть хоча б 0.5 секунди.'));
+          reject(new Error('Запис занадто короткий. Говоріть хоча б 0.3 секунди.'));
           return;
         }
         if (blob.size > MAX_AUDIO_BYTES) {
-          reject(new Error(`Запис перевищує 500 КБ (${Math.round(blob.size / 1024)} КБ).`));
+          reject(new Error(`Запис перевищує 1 МБ (${Math.round(blob.size / 1024)} КБ).`));
           return;
         }
 

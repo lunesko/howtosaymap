@@ -1,0 +1,33 @@
+name: Verify voice atlas
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  moderation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate frontend modules
+        run: |
+          for file in frontend/assets/js/*.js; do
+            node --input-type=module --check < "$file"
+          done
+      - name: Build and verify moderation with real MongoDB
+        run: |
+          export ADMIN_TOKEN="$(openssl rand -hex 32)"
+          docker compose up -d --build
+          CHECK_BACKUP=1 python3 tests/moderation.py
+          bash ops/health.sh
+          npm install --prefix tests --no-save --ignore-scripts playwright@1.56.1
+          node tests/browser.mjs
+      - name: Show diagnostics on failure
+        if: failure()
+        run: ADMIN_TOKEN=diagnostic-placeholder docker compose logs --tail 80 backend nginx
+      - name: Release test services
+        if: always()
+        run: ADMIN_TOKEN=diagnostic-placeholder docker compose down

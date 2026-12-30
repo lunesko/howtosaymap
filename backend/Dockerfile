@@ -8,6 +8,6 @@ RUN mvn -B clean package -DskipTests
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 COPY --from=build /app/target/howtosaymap-backend-0.1.0.jar app.jar
-RUN mkdir -p /app/uploads/incoming
+RUN apk add --no-cache ffmpeg && mkdir -p /app/uploads/incoming
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

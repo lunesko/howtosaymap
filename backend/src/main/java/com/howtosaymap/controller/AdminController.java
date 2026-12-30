@@ -7,6 +7,18 @@ import jakarta.validation.Valid;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.List;
+import java.util.Map;
+import com.howtosaymap.model.*;
+import com.howtosaymap.storage.AudioStorageService;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.*;
+import org.springframework.data.domain.Sort;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.http.ResponseEntity;
+import org.springframework.core.io.Resource;
+import jakarta.validation.constraints.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,10 +37,18 @@ public class AdminController {
     private final RecordingService recordingService;
     private final String adminToken;
 
+    private final MongoTemplate db;
+    private final AudioStorageService audio;
+
     public AdminController(
+        MongoTemplate db, AudioStorageService audio,
         RecordingService recordingService,
         @Value("${app.admin.token}") String adminToken
     ) {
+        if (adminToken == null || adminToken.trim().length() < 32)
+            throw new IllegalStateException("Set a strong ADMIN_TOKEN of at least 32 characters");
+        this.db = db;
+        this.audio = audio;
         this.recordingService = recordingService;
         this.adminToken = adminToken;
     }
@@ -49,6 +69,72 @@ public class AdminController {
     ) {
         verifyToken(token);
         return recordingService.updateStatus(id, request.status());
+    }
+
+    @GetMapping
+    public Map<String,Object> queue(@RequestHeader("X-Admin-Token") String token,
+            @RequestParam(defaultValue="pending") String filter,
+            @RequestParam(defaultValue="0") int page) {
+        verifyToken(token);
+        var counts = new java.util.LinkedHashMap<String,Long>();
+        Criteria selected = null;
+        for (RecordingStatus status : RecordingStatus.values()) {
+            var criteria = Criteria.where("status").is(status).and("audioKey").ne(null);
+            counts.put(status.name(), db.count(Query.query(criteria), Recording.class));
+            if (status.name().equals(filter)) selected = criteria;
+        }
+        var reported = Criteria.where("reported").is(true);
+        counts.put("reported", db.count(Query.query(reported), Recording.class));
+        if ("reported".equals(filter)) selected = reported;
+        if (selected == null || page < 0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        var query = Query.query(selected).with(Sort.by(Sort.Direction.DESC,"createdAt","_id"))
+            .skip(20L * page).limit(20);
+        var rows = db.find(query, Recording.class).stream().map(RecordingResponse::from).toList();
+        return Map.of("counts", counts, "rows", rows);
+    }
+
+    @GetMapping("/{id}/audio")
+    public ResponseEntity<Resource> preview(@RequestHeader("X-Admin-Token") String token,
+            @PathVariable String id) {
+        verifyToken(token);
+        var row = db.findById(id, Recording.class);
+        if (row == null || row.getAudioKey() == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        return ResponseEntity.ok().header("Cache-Control","no-store")
+            .header("Content-Type", audio.resolveMimeType(row.getAudioKey())).body(audio.load(row.getAudioKey()));
+    }
+
+    @DeleteMapping("/{id}")
+    public void delete(@RequestHeader("X-Admin-Token") String token, @PathVariable String id) {
+        verifyToken(token);
+        recordingService.remove(id, null);
+    }
+
+    public record Metadata(@NotBlank @Size(max=80) String phraseText,
+        @NotBlank @Size(max=60) String city, @NotBlank @Size(max=60) String country,
+        @NotBlank @Size(max=20) String language, @Size(max=80) String dialect,
+        @NotNull @DecimalMin("-90") @DecimalMax("90") Double lat,
+        @NotNull @DecimalMin("-180") @DecimalMax("180") Double lng) {}
+
+    @PutMapping("/{id}/metadata")
+    public RecordingResponse edit(@RequestHeader("X-Admin-Token") String token, @PathVariable String id,
+            @Valid @RequestBody Metadata value) {
+        verifyToken(token);
+        var point = new org.springframework.data.mongodb.core.geo.GeoJsonPoint(
+            Math.round(value.lng()*100)/100.0, Math.round(value.lat()*100)/100.0);
+        return recordingService.modify(id, new Update().set("phraseText",value.phraseText().trim())
+            .set("city",value.city().trim()).set("country",value.country().trim())
+            .set("language",value.language().trim()).set("dialect",value.dialect()).set("location",point));
+    }
+
+    public record Term(@NotBlank @Pattern(regexp="[a-z0-9_-]{1,64}") String id,
+        @NotBlank @Size(max=80) String uk, @NotBlank @Size(max=80) String en) {}
+
+    @PutMapping("/dictionary")
+    public void term(@RequestHeader("X-Admin-Token") String token, @Valid @RequestBody Term term) {
+        verifyToken(token);
+        db.upsert(Query.query(Criteria.where("_id").is(term.id())),
+            new Update().set("labelUk",term.uk()).set("labelEn",term.en())
+                .setOnInsert("sortOrder",100).setOnInsert("isActive",true), Phrase.class);
     }
 
     private void verifyToken(String provided) {

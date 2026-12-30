@@ -3,8 +3,8 @@
 export function createWorldMap(containerEl, onSelect) {
   const map = L.map(containerEl, {
     center: [36, 12],
-    zoom: 2,
-    minZoom: 2,
+    zoom: 1,
+    minZoom: 1,
     maxZoom: 12,
     worldCopyJump: true,
     zoomControl: true,
@@ -18,10 +18,38 @@ export function createWorldMap(containerEl, onSelect) {
 
   const markersLayer = L.layerGroup().addTo(map);
 
-  function render(recordings, selectedId) {
-    markersLayer.clearLayers();
+  let current = [];
+  let selection;
+  map.on('zoomend', () => render(current, selection));
 
-    recordings.forEach((rec) => {
+  function render(recordings, selectedId) {
+    current = recordings;
+    selection = selectedId;
+    markersLayer.clearLayers();
+    const groups = [];
+    for (const row of recordings) {
+      const point = map.latLngToLayerPoint([row.lat, row.lng]);
+      const group = groups.find(g => g.point.distanceTo(point) < 29);
+      if (group) group.rows.push(row);
+      else groups.push({ point, rows:[row] });
+    }
+    for (const {rows} of groups) {
+      const rec = rows.find(r => r.id === selectedId) || rows[0];
+      if (rows.length > 1) {
+        const menu = document.createElement('div');
+        menu.className = 'voice-choices';
+        for (const item of rows) {
+          const option = document.createElement('button');
+          option.textContent = [item.city, item.phraseText, item.speakerName].filter(Boolean).join(' · ');
+          option.onclick = () => { map.closePopup(); onSelect(item); };
+          menu.append(option);
+        }
+        L.marker([rec.lat, rec.lng], {icon:L.divIcon({
+          className: rows.some(r => r.id === selectedId) ? 'voice-group selected' : 'voice-group',
+          html: String(rows.length), iconSize:[30,30]
+        })}).bindPopup(menu).addTo(markersLayer);
+        continue;
+      }
       const isSelected = rec.id === selectedId;
       const icon = L.divIcon({
         className: `hts-pin ${isSelected ? 'active' : ''}`,
@@ -35,7 +63,9 @@ export function createWorldMap(containerEl, onSelect) {
         zIndexOffset: isSelected ? 500 : 0,
       });
 
-      marker.bindTooltip(`${rec.city} · ${rec.phraseText}`, {
+      const tooltip = document.createElement('span');
+      tooltip.textContent = rec.city + ' · ' + rec.phraseText;
+      marker.bindTooltip(tooltip, {
         direction: 'top',
         offset: [0, -10],
         className: 'hts-tooltip',
@@ -43,7 +73,7 @@ export function createWorldMap(containerEl, onSelect) {
 
       marker.on('click', () => onSelect(rec));
       marker.addTo(markersLayer);
-    });
+    }
   }
 
   function focusRecording(rec) {

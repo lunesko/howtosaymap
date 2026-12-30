@@ -1,0 +1,99 @@
+"""Run against a disposable local Docker Compose stack."""
+import io
+import json
+import os
+import tempfile
+import subprocess
+import time
+import uuid
+import wave
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError, URLError
+
+base = 'http://127.0.0.1:8088/api/'
+admin = {'X-Admin-Token': os.environ['ADMIN_TOKEN']}
+key = str(uuid.uuid4())
+
+
+def call(path, method='GET', data=None, headers=None, expected=200):
+    req = Request(base + path, data=data, headers=headers or {}, method=method)
+    try:
+        with urlopen(req, timeout=15) as response:
+            code, body = response.status, response.read()
+    except HTTPError as error:
+        code, body = error.code, error.read()
+    assert code == expected, (path, code, expected, body[:200])
+    return body
+
+
+def upload(audio, consent='true', expected=201, owner=key):
+    boundary = uuid.uuid4().hex
+    fields = dict(phraseKey='hello', phraseText='Привіт', language='uk',
+                  country='Україна', city='Харків', lat=50, lng=36.23,
+                  consent=consent, ownershipKey=owner)
+    body = b''
+    for name, value in fields.items():
+        body += f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'.encode()
+    body += f'--{boundary}\r\nContent-Disposition: form-data; name="audio"; filename="clip.wav"\r\nContent-Type: audio/wav\r\n\r\n'.encode()
+    body += audio + f'\r\n--{boundary}--\r\n'.encode()
+    result = call('recordings', 'POST', body, {'Content-Type':'multipart/form-data; boundary='+boundary}, expected)
+    return json.loads(result)
+
+
+def fixture(seconds):
+    buf = io.BytesIO()
+    with wave.open(buf, 'wb') as wav:
+        wav.setparams((1, 2, 16000, 0, 'NONE', ''))
+        wav.writeframes(bytes(32000 * seconds))
+    return buf.getvalue()
+
+
+for attempt in range(60):
+    try:
+        phrases = json.loads(call('phrases'))
+        if any(p['id'] == 'hello' for p in phrases):
+            break
+    except (URLError, AssertionError):
+        pass
+    time.sleep(2)
+else:
+    raise RuntimeError('API did not initialize')
+clip = fixture(1)
+upload(clip, 'false', 400)
+upload(b'not audio', expected=400)
+upload(fixture(11), expected=400)
+row = upload(clip)
+assert row['status'] == 'pending' and row['durationMs'] == 1000
+assert upload(clip)['id'] == row['id']
+audio = row['audioUrl'].removeprefix('/api/')
+item = 'recordings/' + row['id']
+call(audio, expected=404)
+call('admin/recordings/pending', expected=401)
+assert call('admin/'+item+'/audio', headers=admin).startswith(b'RIFF')
+def moderate(status):
+    call('admin/'+item, 'PATCH', json.dumps({'status':status}).encode(),
+         {**admin, 'Content-Type':'application/json'})
+moderate('approved')
+assert call(audio).startswith(b'RIFF')
+assert row['id'] in [r['id'] for r in json.loads(call('recordings?phraseKey=hello'))]
+call(item+'/report','POST', b'')
+assert json.loads(call('admin/recordings?filter=reported',headers=admin))['counts']['reported'] >= 1
+if os.getenv('CHECK_BACKUP') == '1':
+    with tempfile.TemporaryDirectory() as parent:
+        dest = parent + '/backup'
+        subprocess.run(['bash', 'ops/backup.sh', dest], check=True)
+        subprocess.run(['bash', 'ops/restore-check.sh', dest], check=True)
+        for attempt in range(30):
+            try:
+                assert call(audio).startswith(b'RIFF')
+                break
+            except (URLError, AssertionError):
+                time.sleep(2)
+        else:
+            raise RuntimeError('Recording unavailable after restart')
+moderate('rejected')
+call(audio, expected=404)
+call(item, 'DELETE', headers={'X-Owner-Key':str(uuid.uuid4())}, expected=404)
+call(item, 'DELETE', headers={'X-Owner-Key':key})
+call('admin/'+item+'/audio', headers=admin, expected=404)
+print('Moderation, retry, report, playback and deletion passed')

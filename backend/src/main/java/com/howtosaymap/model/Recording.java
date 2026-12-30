@@ -26,6 +26,16 @@ public class Recording {
     private String language;
     private String dialect;
     private String audioKey;
+    private String ownerHash;
+    private Instant consentAt;
+    private boolean reported;
+
+    public String getOwnerHash() { return ownerHash; }
+    public void setOwnerHash(String value) { ownerHash = value; }
+    public Instant getConsentAt() { return consentAt; }
+    public void setConsentAt(Instant value) { consentAt = value; }
+    public boolean isReported() { return reported; }
+    public void setReported(boolean value) { reported = value; }
     private String mimeType;
     private Integer durationMs;
     private String speakerName;

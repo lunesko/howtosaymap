@@ -19,5 +19,8 @@ public interface RecordingRepository extends MongoRepository<Recording, String> 
         Box box
     );
 
+    java.util.Optional<Recording> findByOwnerHash(String ownerHash);
+    boolean existsByAudioKeyAndStatus(String key, RecordingStatus status);
+
     List<Recording> findByStatusOrderByCreatedAtDesc(RecordingStatus status);
 }
