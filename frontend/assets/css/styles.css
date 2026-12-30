@@ -711,3 +711,23 @@ select {
     grid-template-columns: 1fr;
   }
 }
+
+.phrase-bar .phrase-chips {
+  flex: 1 1 320px;
+  min-width: 0;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.phrase-chips .chip { flex: none; }
+#dictionary {
+  max-width: 100%;
+  padding: 9px 12px;
+  font: inherit;
+  background: #172331;
+  color: #f2f6fa;
+  border: 1px solid #425469;
+  border-radius: 10px;
+}
+#voice-credits { overflow-wrap: anywhere; font-size: .8rem; }
+#voice-credits a { color: inherit; text-decoration: underline; }

@@ -3,8 +3,8 @@
 export function createWorldMap(containerEl, onSelect) {
   const map = L.map(containerEl, {
     center: [36, 12],
-    zoom: 2,
-    minZoom: 2,
+    zoom: 1,
+    minZoom: 1,
     maxZoom: 12,
     worldCopyJump: true,
     zoomControl: true,
@@ -35,7 +35,9 @@ export function createWorldMap(containerEl, onSelect) {
         zIndexOffset: isSelected ? 500 : 0,
       });
 
-      marker.bindTooltip(`${rec.city} · ${rec.phraseText}`, {
+      const tooltip = document.createElement('span');
+      tooltip.textContent = rec.city + ' · ' + rec.phraseText;
+      marker.bindTooltip(tooltip, {
         direction: 'top',
         offset: [0, -10],
         className: 'hts-tooltip',

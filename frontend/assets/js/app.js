@@ -134,6 +134,7 @@ function animateWaveform() {
 
 function stopPlayback() {
   if (state.audioEl) {
+    state.audioEl.onerror = state.audioEl.onended = null;
     state.audioEl.pause();
     state.audioEl.currentTime = 0;
     state.audioEl = null;
@@ -155,34 +156,6 @@ function stopPlayback() {
   animateWaveform();
 }
 
-function playDemoSpeech(rec) {
-  if (!('speechSynthesis' in window)) {
-    el.audioStatus.textContent = 'Аудіо недоступне у цьому браузері';
-    return;
-  }
-  window.speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(rec.phraseText);
-  utterance.lang = rec.language || 'en-US';
-  utterance.rate = 0.95;
-
-  utterance.onstart = () => {
-    state.isPlaying = true;
-    el.playLabel.textContent = 'Зупинити';
-    el.audioStatus.textContent = 'Демо-синтез мовлення...';
-    animateWaveform();
-  };
-  utterance.onend = () => {
-    stopPlayback();
-    el.audioStatus.textContent = 'Прослухано';
-  };
-  utterance.onerror = () => {
-    stopPlayback();
-    el.audioStatus.textContent = 'Не вдалося відтворити';
-  };
-
-  window.speechSynthesis.speak(utterance);
-}
-
 async function togglePlay() {
   const rec = state.filtered.find((r) => r.id === state.selectedId);
   if (!rec) return;
@@ -193,13 +166,8 @@ async function togglePlay() {
     return;
   }
 
-  if (!rec.audioUrl) {
-    playDemoSpeech(rec);
-    return;
-  }
-
+  const audio = new Audio(rec.audioUrl);
   try {
-    const audio = new Audio(rec.audioUrl);
     audio.crossOrigin = 'anonymous';
     state.audioEl = audio;
 
@@ -222,8 +190,9 @@ async function togglePlay() {
       el.audioStatus.textContent = 'Прослухано';
     };
     audio.onerror = () => {
+      if (state.audioEl !== audio) return;
       stopPlayback();
-      playDemoSpeech(rec);
+      el.audioStatus.textContent = 'Запис недоступний. Спробуйте ще раз.';
     };
 
     state.isPlaying = true;
@@ -232,8 +201,9 @@ async function togglePlay() {
     animateWaveform();
     await audio.play();
   } catch {
+    if (state.audioEl !== audio) return;
     stopPlayback();
-    playDemoSpeech(rec);
+    el.audioStatus.textContent = 'Не вдалося відтворити запис';
   }
 }
 
@@ -265,7 +235,17 @@ function renderPhrases() {
 }
 
 function applyFilter() {
-  const q = state.searchQuery.trim().toLowerCase();
+  const phrase = state.phrases.find(p => p.id === state.activePhraseKey);
+  const dictionary = document.getElementById('dictionary');
+  dictionary.replaceChildren();
+  for (const [lang, word] of Object.entries(phrase?.words || {})) {
+    const option = document.createElement('option');
+    option.lang = lang;
+    option.textContent = lang.toUpperCase() + ' · ' + word;
+    dictionary.append(option);
+  }
+  dictionary.hidden = !dictionary.options.length;
+  const q = matchingPhrase(state.searchQuery) ? '' : state.searchQuery.trim().toLowerCase();
   state.filtered = !q
     ? state.recordings
     : state.recordings.filter((r) =>
@@ -323,6 +303,19 @@ function renderWorkspace() {
     ? `Фраза: «${phrase.labelUk}» (${phrase.labelEn})`
     : `Фраза: ${rec.phraseKey}`;
   el.inspPhrase.textContent = rec.phraseText;
+  const credits = document.getElementById('voice-credits');
+  credits.replaceChildren();
+  if (rec.source) {
+    for (const [url, label] of [[rec.source, rec.credit], [rec.licenseUrl, rec.license]]) {
+      const link = document.createElement('a');
+      link.href = url;
+      link.textContent = label;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      credits.append(link, ' · ');
+    }
+    credits.append(rec.changes || 'Оригінал');
+  }
 
   if (rec.phonetic) {
     el.inspPhonetic.hidden = false;
@@ -341,8 +334,14 @@ function renderWorkspace() {
   el.audioStatus.textContent = rec.audioUrl ? 'Реальний запис готовий' : 'Демо-озвучення';
 }
 
+let loadVersion = 0;
 async function loadRecordings() {
+  const version = ++loadVersion;
+  stopPlayback();
+  state.recordings = [];
+  applyFilter();
   const { recordings, live } = await fetchRecordings(state.activePhraseKey);
+  if (version !== loadVersion) return;
   state.recordings = recordings;
   updateStatusBadge(live);
   applyFilter();
@@ -350,7 +349,7 @@ async function loadRecordings() {
 
 function updateStatusBadge(live) {
   el.statusPill.classList.toggle('live', live);
-  el.statusText.textContent = live ? 'Spring + MongoDB' : 'Демо-режим';
+  el.statusText.textContent = live ? 'Spring + MongoDB' : 'Локальна збірка голосів';
 }
 
 function setClip(clip) {
@@ -424,8 +423,25 @@ function initPresets() {
   });
 }
 
+function matchingPhrase(value) {
+  const fold = s => s.trim().toLowerCase().replace(/[.!?…]+$/g, '');
+  const query = fold(value);
+  if (!query) return null;
+  return state.phrases.find(p =>
+    [p.labelUk, p.labelEn, ...Object.values(p.words || {}), ...(p.aliases || [])]
+      .some(word => fold(word) === query));
+}
+
 el.filterInput.addEventListener('input', (e) => {
   state.searchQuery = e.target.value;
+  const match = matchingPhrase(state.searchQuery);
+  if (match && match.id !== state.activePhraseKey) {
+    state.activePhraseKey = match.id;
+    renderPhrases();
+    el.phraseChips.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    loadRecordings();
+    return;
+  }
   applyFilter();
 });
 

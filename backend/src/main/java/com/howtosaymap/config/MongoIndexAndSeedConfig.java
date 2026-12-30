@@ -2,17 +2,15 @@ package com.howtosaymap.config;
 
 import com.howtosaymap.model.Phrase;
 import com.howtosaymap.model.Recording;
-import com.howtosaymap.model.RecordingStatus;
-import com.howtosaymap.repository.PhraseRepository;
-import com.howtosaymap.repository.RecordingRepository;
-import java.time.Instant;
 import java.util.List;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
-import org.springframework.data.mongodb.core.geo.GeoJsonPoint;
 import org.springframework.data.mongodb.core.index.GeoSpatialIndexType;
 import org.springframework.data.mongodb.core.index.GeospatialIndex;
 import org.springframework.data.mongodb.core.index.Index;
@@ -22,9 +20,7 @@ public class MongoIndexAndSeedConfig {
 
     @Bean
     CommandLineRunner initMongo(
-        MongoTemplate mongoTemplate,
-        PhraseRepository phraseRepository,
-        RecordingRepository recordingRepository
+        MongoTemplate mongoTemplate
     ) {
         return args -> {
             // Ensure required MongoDB indexes exist
@@ -33,61 +29,44 @@ public class MongoIndexAndSeedConfig {
             mongoTemplate.indexOps(Recording.class)
                 .ensureIndex(new GeospatialIndex("location").typed(GeoSpatialIndexType.GEO_2DSPHERE));
 
-            // Seed starter phrases if empty
-            if (phraseRepository.count() == 0) {
-                phraseRepository.saveAll(List.of(
-                    new Phrase("good_morning", "Доброго ранку", "Good morning", 1, true),
-                    new Phrase("thank_you", "Дякую", "Thank you", 2, true),
-                    new Phrase("goodbye", "Бувай", "Goodbye", 3, true),
-                    new Phrase("how_much", "Скільки це коштує?", "How much is it?", 4, true),
-                    new Phrase("excuse_me", "Перепрошую", "Excuse me", 5, true)
-                ));
-            }
-
-            // Seed initial approved demo recordings if empty
-            if (recordingRepository.count() == 0) {
-                recordingRepository.saveAll(List.of(
-                    demo("good_morning", "Good morning", "/ɡʊd ˈmɔːnɪŋ/", "Лондон", "Велика Британія", -0.1276, 51.5072, "en-GB", "Англійська · британська вимова", "Oliver"),
-                    demo("good_morning", "Good morning", "/ɡʊd ˈmɔːrnɪŋ/", "Нью-Йорк", "США", -74.0060, 40.7128, "en-US", "Англійська · американський ритм", "Maya"),
-                    demo("good_morning", "Доброго ранку", "/ˈdɔbrɔɦɔ ˈrɑnku/", "Київ", "Україна", 30.5234, 50.4501, "uk-UA", "Українська · наддніпрянська норма", "Олена"),
-                    demo("good_morning", "Добренький ранок", "/ˈdɔbrɛnʲkɪj ˈrɑnɔk/", "Львів", "Україна", 24.0297, 49.8397, "uk-UA", "Українська · галицька інтонація", "Тарас"),
-                    demo("good_morning", "Добрий раночок", "/ˈdɔbrɪj rɑˈnɔtʃɔk/", "Ужгород", "Україна", 22.2879, 48.6208, "uk-UA", "Українська · закарпатський говір", "Іван"),
-                    demo("thank_you", "Thank you", "/ˈθæŋk juː/", "Лондон", "Велика Британія", -0.1276, 51.5072, "en-GB", "Англійська · британська вимова", "Oliver"),
-                    demo("thank_you", "Дякую", "/ˈdʲɑkuju/", "Київ", "Україна", 30.5234, 50.4501, "uk-UA", "Українська · стандартна", "Олена"),
-                    demo("thank_you", "Файно дякую", "/ˈfɑjnɔ ˈdʲɑkuju/", "Львів", "Україна", 24.0297, 49.8397, "uk-UA", "Українська · галицький варіант", "Тарас"),
-                    demo("goodbye", "Бувай", "/buˈvɑj/", "Київ", "Україна", 30.5234, 50.4501, "uk-UA", "Українська · стандартна", "Олена"),
-                    demo("goodbye", "Па-па!", "/pɑˈpɑ/", "Ужгород", "Україна", 22.2879, 48.6208, "uk-UA", "Українська · закарпатський говір", "Іван"),
-                    demo("how_much", "Скільки це коштує?", "/ˈskʲilʲkɪ t͡sɛ ˈkɔʃtujɛ/", "Київ", "Україна", 30.5234, 50.4501, "uk-UA", "Українська · стандартна", "Олена"),
-                    demo("excuse_me", "Excusez-moi", "/ɛkskyze mwa/", "Париж", "Франція", 2.3522, 48.8566, "fr-FR", "Французька · паризька вимова", "Camille")
-                ));
+            // Insert missing phrases on existing databases without resetting edited labels or visibility.
+            List<Phrase> phrases = List.of(
+                new Phrase("hello", "Привіт", "Hello", 0, true),
+                new Phrase("thank_you", "Дякую", "Thank you", 7, true),
+                new Phrase("good_morning", "Доброго ранку", "Good morning", 8, true),
+                new Phrase("please", "Будь ласка", "Please", 9, true),
+                new Phrase("goodbye", "До побачення", "Goodbye", 10, true),
+                new Phrase("yes", "Так", "Yes", 11, true),
+                new Phrase("welcome", "Ласкаво просимо", "Welcome", 12, true),
+                new Phrase("sorry", "Вибачте", "I’m sorry", 13, true),
+                new Phrase("no", "Ні", "No", 14, true),
+                new Phrase("water", "Вода", "Water", 15, true),
+                new Phrase("coffee", "Кава", "Coffee", 16, true),
+                new Phrase("good_night", "На добраніч", "Good night", 17, true),
+                new Phrase("how_are_you", "Як справи?", "How are you?", 18, true),
+                new Phrase("what_is_your_name", "Як тебе звати?", "What’s your name?", 19, true),
+                new Phrase("see_you_tomorrow", "До завтра", "See you tomorrow", 20, true),
+                new Phrase("nice_to_meet_you", "Приємно познайомитися", "Nice to meet you", 21, true),
+                new Phrase("how_much", "Скільки це коштує?", "How much does this cost?", 22, true),
+                new Phrase("where_is_the_station", "Де залізничний вокзал?", "Where is the train station?", 23, true),
+                new Phrase("help", "Допоможіть!", "Help!", 24, true),
+                new Phrase("see_you_soon", "До скорої зустрічі", "See you soon", 25, true),
+                new Phrase("tea", "Чай", "Tea", 26, true),
+                new Phrase("bread", "Хліб", "Bread", 27, true),
+                new Phrase("good_luck", "Хай щастить!", "Good luck!", 28, true),
+                new Phrase("i_dont_understand", "Я не розумію", "I don’t understand", 29, true),
+                new Phrase("excuse_me", "Перепрошую", "Excuse me", 5, true)
+            );
+            for (Phrase phrase : phrases) {
+                mongoTemplate.upsert(
+                    Query.query(Criteria.where("_id").is(phrase.getId())),
+                    new Update().setOnInsert("labelUk", phrase.getLabelUk())
+                        .setOnInsert("labelEn", phrase.getLabelEn())
+                        .setOnInsert("sortOrder", phrase.getSortOrder())
+                        .setOnInsert("isActive", true),
+                    Phrase.class
+                );
             }
         };
-    }
-
-    private static Recording demo(
-        String phraseKey,
-        String phraseText,
-        String phonetic,
-        String city,
-        String country,
-        double lng,
-        double lat,
-        String language,
-        String dialect,
-        String speakerName
-    ) {
-        Recording r = new Recording();
-        r.setPhraseKey(phraseKey);
-        r.setPhraseText(phraseText);
-        r.setPhonetic(phonetic);
-        r.setCity(city);
-        r.setCountry(country);
-        r.setLocation(new GeoJsonPoint(lng, lat));
-        r.setLanguage(language);
-        r.setDialect(dialect);
-        r.setSpeakerName(speakerName);
-        r.setStatus(RecordingStatus.approved);
-        r.setCreatedAt(Instant.now());
-        return r;
     }
 }
