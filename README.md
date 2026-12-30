@@ -1,7 +1,7 @@
 # Як кажуть? / How to Say?
 
 Інтерактивна карта живих голосів на Leaflet, Spring Boot 3, Java 21 і MongoDB 7.
-Архівні записи мають окремі джерела, авторів і ліцензії у frontend/assets/js/atlas.js.
+Архівні записи мають окремі джерела, авторів і ліцензії у backend/src/main/resources/atlas.json.
 Користувацькі записи зберігаються у томі uploads_data та проходять модерацію.
 
 ## Запуск
@@ -33,7 +33,7 @@ bash ops/health.sh
 Сценарій призупиняє backend на час копіювання і запускає його знову. Переносьте копії в захищене сховище поза сервером.
 Перевіряйте копію командою bash ops/restore-check.sh /private/backups/NEW_DIRECTORY.
 Вона створює ізольовану тимчасову MongoDB та звіряє аудіофайли.
-Для моніторингу використовуйте bash ops/health.sh https://howtosaymap.com з зовнішнього вузла.
+Для моніторингу використовуйте bash ops/health.sh https://howtosaymaps.com з зовнішнього вузла.
 Перед оновленням збережіть попередній SHA і перевірену копію. Повторіть docker compose up -d --build з нового checkout і перевірте health.sh.
 
 ## Перевірки
