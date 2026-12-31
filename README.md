@@ -53,14 +53,8 @@ GitHub Actions запускає tests/moderation.py та tests/browser.mjs на 
 2. Підготуйте окрему гілку магазину. У корені магазину виконайте git apply --check /path/to/ops/shop-edge.patch,
    потім git apply /path/to/ops/shop-edge.patch. Перевірте diff та збережіть його у репозиторії магазину.
    Патч додає до мережі лише Caddy. Заплануйте коротку перерву для його перестворення після запуску карти.
-3. В Actions репозиторію карти додайте змінні VPS_HOST, VPS_USER, за потреби VPS_PORT (типово 22).
-   Використовуйте окремий SSH-ключ та перевірений запис known_hosts з консолі сервера.
-   Секрети ATLAS_DEPLOY_KEY і ATLAS_KNOWN_HOSTS містять приватний ключ та запис хоста відповідно.
-   Обліковий запис має працювати з Docker. Доступ до системного Docker надає фактичні права root.
-   Обмежте права запису у main та перевіряйте зміни workflow перед об'єднанням.
-4. Встановіть змінну ATLAS_DEPLOY=true лише після перевірки VPS. Запустіть Verify voice atlas на main.
-   Наступні push у main після успішного CI запускають розгортання. Образи збираються у GitHub.
-   На VPS перевірте cd ~/howtosaymaps/current && bash ops/health.sh. Токен зберігається у ~/howtosaymaps/.env.
+3. Для наявної інсталяції виконайте інструкції з розділу «Автоматичне оновлення».
+4. На VPS перевірте cd ~/howtosaymaps/current && bash ops/health.sh. Токен модерації зберігається у ~/howtosaymaps/.env.
 5. У GoDaddy встановіть A для @ на IPv4 VPS і CNAME для www на howtosaymaps.com.
    Перевірте старі A та AAAA. Збережіть поштові записи. Перевірте доступність портів 80 і 443.
 6. Перевірте конфігурацію магазину з його робочої директорії та застосуйте зміни лише до Caddy.
@@ -101,3 +95,43 @@ bash ops/update-frontend.sh
 попередньої конфігурації та повертає її при помилці локальної перевірки.
 Зовнішні перевірки працюють після локального оновлення. Після успішної
 перевірки API на VPS окремі помилки DNS чи TLS не скасовують оновлення.
+
+## Автоматичне оновлення
+
+GitHub Actions → HowToSayMaps CI/CD перевіряє PR, push до main та ручні запуски.
+Після тестів і репетиції встановлення лише push або ручний запуск на main
+завантажує release.tar як артефакт на 7 днів. Архів містить Docker-образи,
+конфігурацію та сценарії без робочої бази, записів користувачів і секретів.
+Захистіть main та перевіряйте зміни workflow, образів і скриптів перед злиттям:
+схвалений код запускається на VPS з правами root.
+
+Наявний сервер Contabo, Linux x86_64, systemd, root та /root/howtosaymaps/current.
+Створіть fine-grained GitHub token лише для lunesko/howtosaymap з Actions: Read-only
+і стандартним Metadata: Read-only. Введіть токен у прихованому запиті на VPS:
+
+```bash
+cd /opt/howtosaymaps
+git pull --ff-only origin main
+bash ops/enable-cd.sh
+```
+
+Токен зберігається у /root/howtosaymaps/.actions-read (0600). Для заміни використовуйте
+bash ops/enable-cd.sh --rotate. Не потрібні змінні Actions, SSH-ключ чи відкриття порту.
+Старий крок ATLAS_DEPLOY вимкнений. Якщо налаштовували окремий ключ раніше, відкличте його.
+Сервер перевіряє публічну main через git кожні три хвилини. Для нового SHA
+вибирає успішний запуск цього репозиторію, перевіряє digest артефакту і повторно
+звіряє main. Після локальної перевірки релізу записує .deployed-sha та перевіряє HTTPS.
+Статус Actions означає готовність збірки. Факт розгортання перевіряйте на сервері:
+
+```bash
+systemctl list-timers howtosaymaps-cd.timer
+journalctl -u howtosaymaps-cd.service -n 25 --no-pager
+cat /root/howtosaymaps/current/.deployed-sha
+bash /root/howtosaymaps/current/ops/health.sh https://howtosaymaps.com
+```
+
+Якщо артефакт протермінований, запустіть Actions → HowToSayMaps CI/CD → Run workflow на main.
+Щоб призупинити майбутні оновлення: systemctl disable --now howtosaymaps-cd.timer.
+Під час резервування backend ненадовго зупиняється. Контролюйте розмір каталогів backups
+і releases та Docker-образів. Не видаляйте поточний і попередній релізи.
+Зміни самого завантажувача застосовуються повторним запуском інсталятора на сервері.
