@@ -34,18 +34,26 @@ public class MongoIndexAndSeedConfig {
             mongoTemplate.indexOps(Recording.class)
                 .ensureIndex(new Index().on("audioKey", Sort.Direction.ASC));
 
-            // Insert missing phrases on existing databases without resetting edited labels or visibility.
+            // Sync dictionary words/aliases/order from atlas.json while preserving manual label/visibility overrides.
             for (var term : catalog.terms()) {
                 var query = Query.query(Criteria.where("_id").is(term.id()));
                 mongoTemplate.upsert(query, new Update()
                     .setOnInsert("labelUk", term.labelUk()).setOnInsert("labelEn", term.labelEn())
-                    .setOnInsert("sortOrder", term.sortOrder()).setOnInsert("isActive", true), Phrase.class);
-                mongoTemplate.updateFirst(Query.query(Criteria.where("_id").is(term.id()).and("words").exists(false)),
-                    new Update().set("words",term.words()).set("aliases",term.aliases()), Phrase.class);
+                    .setOnInsert("isActive", true)
+                    .set("sortOrder", term.sortOrder())
+                    .set("words", term.words())
+                    .set("aliases", term.aliases()), Phrase.class);
             }
             for (var voice : catalog.voices()) {
                 var changes = new Update();
-                voice.forEach((field,value) -> changes.setOnInsert(field, value));
+                voice.forEach((field, value) -> {
+                    if ("status".equals(field)) {
+                        changes.setOnInsert(field, value);
+                    } else {
+                        changes.set(field, value);
+                    }
+                });
+                changes.setOnInsert("reported", false);
                 mongoTemplate.upsert(Query.query(Criteria.where("_id").is(voice.get("id"))), changes, "archive");
             }
             mongoTemplate.updateMulti(Query.query(Criteria.where("scope").exists(false)),

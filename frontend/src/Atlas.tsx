@@ -1,7 +1,7 @@
 "use client";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {AudioLines, BookOpen, Check, ChevronRight, ExternalLink, Globe, Headphones, Info, Languages, List, MapPin, Mic, Pause, Play, Search, Trash2, Volume2} from "lucide-react";
-import {details,owned,recoverUploads,type Recording,type Details} from "./service";
+import {details,owned,recoverUploads,refreshOwnedStatuses,type OwnedStatus,type Recording,type Details} from "./service";
 import {geography,customId,formatTime,labels,langName,langOptions,languageColor,matchKey,pick,placeName,wordFor,type Concept,type Ui,type Voice} from "./model";
 import WorldMap from "./Map";
 import Dialog from "./Dialog";
@@ -20,7 +20,7 @@ function Source({v,ui}:{v:Recording;ui:Ui}) {
   if(!v.source) return null;
   return <div className="source-line"><b>{v.text} · {placeName(v,ui)}</b><span>{v.credit||v.speaker} · <a href={v.licenseUrl} rel="noreferrer" target="_blank">{v.license}</a></span>{v.changes&&<small>{v.changes}</small>}<a href={v.source} target="_blank" rel="noreferrer">{pick(ui,"Джерело запису","Recording source")} <ExternalLink size={12}/></a></div>;
 }
-function OtherTranslation({ui,phrase}:{ui:Ui;phrase:string}){
+function OtherTranslation({ui,phrase,onBrowse}:{ui:Ui;phrase:string;onBrowse:()=>void}){
   const [from,setFrom]=useState<string>(ui),[to,setTo]=useState<string>(ui==="uk"?"en":"uk"),[value,setValue]=useState(""),[status,setStatus]=useState<"idle"|"busy"|"error">("idle");
   const seq=useRef(0);useEffect(()=>()=>{seq.current++;},[]);
   const tr=(a:string,b:string)=>pick(ui,a,b);
@@ -42,7 +42,7 @@ function OtherTranslation({ui,phrase}:{ui:Ui;phrase:string}){
     <button className="btn btn-light" type="button" disabled={status==="busy"} onClick={translate}><Languages size={16}/>{status==="busy"?tr("Перекладаємо…","Translating…"):tr("Перекласти","Translate")}</button>
     <small>{tr("Для перекладу текст отримає MyMemory.","The text is sent to MyMemory for translation.")}</small>
     {value&&<div className="remote-result"><strong>{value}</strong><small>MyMemory</small></div>}
-    {status==="error"&&<p className="inline-error" role="status">{tr("Сервіс перекладу зараз недоступний. Для запису виберіть фразу зі словника.","Translation is unavailable right now. Select a dictionary phrase to record.")}</p>}
+    {status==="error"&&<p className="inline-error" role="status">{tr("Сервіс перекладу зараз недоступний. Для запису виберіть фразу зі словника.","Translation is unavailable right now. Select a dictionary phrase to record.")} <button type="button" className="text-action" onClick={onBrowse}>{tr("Обрати зі словника","Browse dictionary")}</button></p>}
   </div>;
 }
 export default function Atlas({base}:{base:Concept[]}){
@@ -56,7 +56,7 @@ export default function Atlas({base}:{base:Concept[]}){
   const [payload,setPayload]=useState<Details>(empty);
   const [loading,setLoading]=useState(true);
   const [networkError,networkFail]=useState(false),[reload,setReload]=useState(0);
-  const [tab,setTab]=useState<"voices"|"words">("voices"),[mobileList,showMobileList]=useState(false),[about,setAbout]=useState<"about"|"voice"|"mine"|null>(null);
+  const [tab,setTab]=useState<"voices"|"words">("voices"),[mobileList,showMobileList]=useState(false),[about,setAbout]=useState<"about"|"voice"|"mine"|null>(null),[dialogVoice,setDialogVoice]=useState<Recording|null>(null);
   const [record,setRecord]=useState<{lang:string;text?:string}|null>(null);
   const [notice,setNotice]=useState(""),[playing,setPlaying]=useState(false),[duration,setDuration]=useState(0),[time,setTime]=useState(0),[audioError,setAudioError]=useState(false);
   const [mine,setMine]=useState(owned),[deleteBusy,isDeleting]=useState(false);
@@ -77,7 +77,7 @@ export default function Atlas({base}:{base:Concept[]}){
     const timer=setInterval(()=>refresh(true),60000);
     return ()=>{live=false;clearInterval(timer);};
   },[reload]);
-  const audio=useRef<HTMLAudioElement>(null),nowId=useRef(""),playVersion=useRef(0),searchRef=useRef<HTMLInputElement>(null),listBox=useRef<HTMLElement>(null);
+  const audio=useRef<HTMLAudioElement>(null),nowId=useRef(""),playVersion=useRef(0),searchRef=useRef<HTMLInputElement>(null),listBox=useRef<HTMLElement>(null),autoOpenedPhrase=useRef("");
   const tr=(a:string,b:string)=>pick(ui,a,b);
   const displayWord=(c:Concept)=>c.id.startsWith("user:")?(c.aliases[0]||wordFor(c,ui)):wordFor(c,ui);
   const concept=concepts.get(active)||{id:active,words:{},aliases:[raw]};
@@ -102,7 +102,7 @@ export default function Atlas({base}:{base:Concept[]}){
   useEffect(()=>{
     if(!concepts.has(active)){setLoading(false);return;}
     const ctrl=new AbortController();
-    let pending=false,initial=true;
+    let pending=false;
     async function refresh(){
       if(pending)return;
       pending=true;
@@ -110,7 +110,10 @@ export default function Atlas({base}:{base:Concept[]}){
         const data=await details(active,AbortSignal.any([ctrl.signal,AbortSignal.timeout(12000)]));
         if(ctrl.signal.aborted)return;
         setPayload(data);networkFail(false);
-        if(initial&&!data.recordings.length){setTab("words");showMobileList(true);}initial=false;
+        if(autoOpenedPhrase.current!==active){
+          autoOpenedPhrase.current=active;
+          if(!data.recordings.length){setTab("words");showMobileList(true);}
+        }
       }catch{if(!ctrl.signal.aborted)networkFail(true);}
       finally{pending=false;if(!ctrl.signal.aborted)setLoading(false);}
     }
@@ -178,13 +181,19 @@ export default function Atlas({base}:{base:Concept[]}){
     }catch{setReport("error");}
   }
   async function share(){
-    if(!selected)return;
-    const url=location.origin+"/?"+new URLSearchParams({phrase:active,voice:selected.id});
+    const target=about==="voice"&&dialogVoice?dialogVoice:selected;
+    if(!target)return;
+    const url=location.origin+"/?"+new URLSearchParams({phrase:active,voice:target.id});
     try{
       if(navigator.share)await navigator.share({url});
       else {await navigator.clipboard.writeText(url);setAbout(null);setNotice(tr("Посилання скопійовано","Link copied"));}
     }catch(e){if((e as Error).name!=="AbortError")window.prompt("URL",url);}
   }
+  function openMine(){
+    setAbout("mine");
+    void refreshOwnedStatuses().then(updated=>setMine(updated)).catch(()=>{});
+  }
+  const statusLabel=(s?:OwnedStatus)=>s==="approved"?tr("Опубліковано","Published"):s==="rejected"?tr("Відхилено","Rejected"):s==="deleted"?tr("Видалено","Deleted"):tr("На перевірці","Pending");
   const viewedTime=nowId.current===selected?.id?time:0,viewedDuration=(nowId.current===selected?.id?duration:0)||selected?.duration||0;
   const showPlay=playing&&nowId.current===selected?.id;
   const player=selected?<div className="player">
@@ -192,12 +201,12 @@ export default function Atlas({base}:{base:Concept[]}){
     <div className="player-id"><span><MapPin size={13}/>{placeName(selected,ui)}</span><strong dir="auto">{selected.text}</strong><small>{flagNames(selected,ui)}</small></div>
     <div className="player-sound">{audioError?<button className="audio-error" onClick={()=>playVoice(selected)}>{tr("Звук недоступний. Повторити","Audio unavailable. Retry")}</button>:
       <><div className="sound-track" aria-hidden="true">{selected.peaks?.length?selected.peaks.map((n,i)=><i key={i} className={i/selected.peaks!.length<viewedTime/(viewedDuration||1)?"passed":""} style={{height:Math.max(3,n*29)+"px"}}/>):<span className="simple-track"><i style={{width:100*viewedTime/(viewedDuration||1)+"%"}}/></span>}</div><div className="player-time">{formatTime(viewedTime)}{viewedDuration>0&&" / "+formatTime(Math.max(1,Math.ceil(viewedDuration)))}</div></>}
-    </div><button className="player-info" aria-label={tr("Про запис і джерело","Recording details and source")} title={tr("Про запис","Recording details")} onClick={()=>{queue.current=[];audio.current?.pause();setReport("idle");setAbout("voice");}}><Info size={19}/></button>
+    </div><button className="player-info" aria-label={tr("Про запис і джерело","Recording details and source")} title={tr("Про запис","Recording details")} onClick={()=>{queue.current=[];audio.current?.pause();setReport("idle");setDialogVoice(selected);setAbout("voice");}}><Info size={19}/></button>
   </div>:null;
   return <div className="atlas">
     <header className="topbar"><Brand ui={ui} onClick={()=>openConcept(concepts.get("hello")!)}/>
       <div className="header-actions">
-        {Object.keys(mine).length>0&&<button className="about-link" id="mine" aria-label={tr("Мої записи","My recordings")} onClick={()=>setAbout("mine")}><Headphones size={17}/><span>{tr("Мої записи","My recordings")}</span></button>}<button className="about-link" onClick={()=>setAbout("about")} aria-label={tr("Про атлас","About the atlas")}><BookOpen size={17}/><span>{tr("Про атлас","About")}</span></button>
+        {Object.keys(mine).length>0&&<button className="about-link" id="mine" aria-label={tr("Мої записи","My recordings")} onClick={openMine}><Headphones size={17}/><span>{tr("Мої записи","My recordings")}</span></button>}<button className="about-link" onClick={()=>setAbout("about")} aria-label={tr("Про атлас","About the atlas")}><BookOpen size={17}/><span>{tr("Про атлас","About")}</span></button>
         <div className="lang-switch" aria-label={tr("Мова інтерфейсу","Interface language")}><button aria-pressed={ui==="uk"} onClick={()=>changeLang("uk")}>UA</button><button aria-pressed={ui==="en"} onClick={()=>changeLang("en")}>EN</button></div>
         <button className="btn btn-primary main-add" onClick={()=>startRecording()}><Mic size={17}/><span className="add-long">{tr("Додати голос","Add a voice")}</span><span className="add-short">{tr("Додати","Add")}</span></button>
       </div>
@@ -227,7 +236,7 @@ export default function Atlas({base}:{base:Concept[]}){
         </button>):<div className="empty"><Headphones size={25}/><strong>{tr("Поки немає голосів","No voices yet")}</strong><p>{tr("Станьте першим, хто озвучить цю фразу.","Be the first person to voice this phrase.")}</p><button className="text-action" onClick={()=>startRecording()}><Mic size={15}/>{tr("Додати голос","Add your voice")}</button></div>:
         <>{terms.map(t=><button key={t.lang+"-"+t.text} className="word-row" onClick={()=>{if(t.voice){playVoice(t.voice);showMobileList(false);}else startRecording(t.lang,t.text);}} aria-label={(t.voice?tr("Слухати","Listen"):tr("Озвучити","Record"))+" · "+t.text}>
           <MarkerIcon lang={t.lang}/><span className="row-text"><strong dir="auto">{t.text}</strong><small>{[langName(t.lang,ui),t.context].filter(Boolean).join(" · ")}</small></span>{t.voice?<Volume2 size={16}/>:<Mic size={15}/>}
-        </button>)}{!byId.has(active)&&<OtherTranslation key={active} ui={ui} phrase={phrase}/>}</>}
+        </button>)}{!byId.has(active)&&<OtherTranslation key={active} ui={ui} phrase={phrase} onBrowse={()=>{searchRef.current?.focus();showSuggest(true);}}/>}</>}
         </div>
         {networkError&&<button className="retry-list" onClick={()=>setReload(n=>n+1)}>{tr("Не вдалося оновити спільні записи. Повторити","Could not refresh shared recordings. Retry")}</button>}
       </section>
@@ -238,19 +247,19 @@ export default function Atlas({base}:{base:Concept[]}){
     {record&&<RecordVoice key={active} ui={ui} concept={concept} initialLang={record.lang} initialText={record.text} onClose={()=>setRecord(null)} onSaved={saved}/>}
     {about&&<Dialog title={about==="mine"?tr("Мої записи","My recordings"):about==="about"?tr("Про атлас","About the atlas"):tr("Про запис","Recording details")} close={()=>{if(!deleteBusy)setAbout(null);}} label={tr("Закрити","Close")}>
       {about==="mine"?<div id="owned" className="about-content">
-        {Object.entries(mine).map(([id,m])=><p key={id}>{m.label} <button className="text-action remove" disabled={deleteBusy} onClick={()=>remove(id)}><Trash2 size={15}/>{tr("Видалити","Delete")}</button></p>)}
+        {Object.entries(mine).map(([id,m])=><p key={id}>{m.label} · <small>{statusLabel(m.status)}</small> <button className="text-action remove" disabled={deleteBusy} onClick={()=>remove(id)}><Trash2 size={15}/>{tr("Видалити","Delete")}</button></p>)}
         {!Object.keys(mine).length&&tr("Немає записів","No recordings")}
       </div>:about==="about"?<div className="about-content"><p>{tr("«Як кажуть?» збирає голоси людей на одній мапі. Знайдіть фразу, послухайте її в різних місцях або додайте власне звучання.","How to Say? brings people’s voices together on one map. Find a phrase, listen across places, or add your own voice.")}</p>
         <div className="about-counts"><span><b>{base.length}</b>{tr("фраз у словнику","dictionary phrases")}</span><span><b>{voices.length}</b>{tr("голосів для цієї фрази","voices for this phrase")}</span></div>
         <p>{tr("Точка позначає місто, регіон або країну, яку вказує джерело. Для мовного ареалу показано орієнтир. Точки поруч об’єднані в групу.","Pins represent a city, region or country given by a source. Language-area markers are approximate. Nearby recordings are grouped.")}</p>
         <details><summary>{tr("Диктори, джерела та ліцензії","Speakers, sources and licences")}</summary>{voices.map(v=><Source key={v.id} v={v} ui={ui}/>)}</details>
         <a href={ui==="uk"?"/privacy.html":"/privacy.html#en"}>{tr("Конфіденційність","Privacy")}</a><p className="fine">{tr("Картографічні дані","Map data")} · <a target="_blank" rel="noreferrer" href="https://www.naturalearthdata.com/about/terms-of-use/">Natural Earth, public domain</a></p>
-      </div>:selected&&<div className="about-content"><h3 dir="auto">{selected.text}</h3><p>{flagNames(selected,ui)} · {placeName(selected,ui)}</p>
-        <p>{tr("Диктор","Speaker")} · <b>{selected.speaker||tr("Учасник атласу","Atlas contributor")}</b></p>
-        <p className="fine">{selected.community?tr("Місце вибрав автор запису.","The contributor chose this location."):selected.scope==="area"?tr("Позначено мовний ареал. Місто диктора невідоме.","Language area only. The speaker’s city is unknown."):selected.scope==="country"?tr("Точка представляє країну. Місто диктора не встановлено.","This pin represents a country. The speaker’s city is unknown."):selected.scope==="region"?tr("Точка представляє регіон походження запису.","This pin represents the recording’s region."):tr("Місто вказане в джерелі запису.","The recording source identifies this city.")}</p>
-        <Source v={selected} ui={ui}/>
+      </div>:dialogVoice&&<div className="about-content"><h3 dir="auto">{dialogVoice.text}</h3><p>{flagNames(dialogVoice,ui)} · {placeName(dialogVoice,ui)}</p>
+        <p>{tr("Диктор","Speaker")} · <b>{dialogVoice.speaker||tr("Учасник атласу","Atlas contributor")}</b></p>
+        <p className="fine">{dialogVoice.community?tr("Місце вибрав автор запису.","The contributor chose this location."):dialogVoice.scope==="area"?tr("Позначено мовний ареал. Місто диктора невідоме.","Language area only. The speaker’s city is unknown."):dialogVoice.scope==="country"?tr("Точка представляє країну. Місто диктора не встановлено.","This pin represents a country. The speaker’s city is unknown."):dialogVoice.scope==="region"?tr("Точка представляє регіон походження запису.","This pin represents the recording’s region."):tr("Місто вказане в джерелі запису.","The recording source identifies this city.")}</p>
+        <Source v={dialogVoice} ui={ui}/>
         <p role="status">{report==="sent"?tr("Скаргу передано модератору.","Report sent to the moderator."):
-          <button className="text-action" disabled={report==="sending"} onClick={()=>flagRecording(selected.id)}>
+          <button className="text-action" disabled={report==="sending"} onClick={()=>flagRecording(dialogVoice.id)}>
             {report==="error"?tr("Помилка. Повторити скаргу","Failed. Retry report"):tr("Поскаржитися на запис","Report this recording")}
           </button>}</p><button className="text-action" onClick={share}>{tr("Поділитися","Share")}</button></div>}
     </Dialog>}

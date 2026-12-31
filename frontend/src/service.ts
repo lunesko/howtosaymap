@@ -25,7 +25,8 @@ export async function details(key:string,signal:AbortSignal):Promise<Details>{
   });
   return {recordings,translations:data.translations};
 }
-export type Owned=Record<string,{key:string;label:string}>;
+export type OwnedStatus = "pending" | "approved" | "rejected" | "deleted";
+export type Owned=Record<string,{key:string;label:string;status?:OwnedStatus}>;
 export function owned():Owned {
   const result:Owned={};
   try {
@@ -35,6 +36,20 @@ export function owned():Owned {
     }
   }catch{}
   return result;
+}
+export async function refreshOwnedStatuses():Promise<Owned>{
+  const current=owned();
+  await Promise.all(Object.entries(current).map(async([id,entry])=>{
+    try{
+      const r=await fetch("/api/recordings/mine",{headers:{"X-Owner-Key":entry.key},cache:"no-store",signal:AbortSignal.timeout(8000)});
+      if(r.status===404){current[id]={...entry,status:"deleted"};return;}
+      if(r.ok){
+        const row=await r.json();
+        if(row?.status)current[id]={...entry,status:row.status};
+      }
+    }catch{}
+  }));
+  return current;
 }
 
 type Receipt={id:string;phraseText:string;city:string};

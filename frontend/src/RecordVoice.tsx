@@ -70,7 +70,7 @@ export default function RecordVoice({ui,concept,initialLang,initialText,onClose,
         setClip({blob,duration});requestKey.current=null;
       };
       r.start(250);setSeconds(0);setPhase("record");
-      timer.current=setInterval(()=>{const t=(performance.now()-started)/1000;setSeconds(Math.floor(t));if(t>=MAX_SECONDS-0.25&&r.state==="recording")r.stop();},125);
+      timer.current=setInterval(()=>{const t=(performance.now()-started)/1000;setSeconds(Math.floor(t));if(t>=MAX_SECONDS-0.4&&r.state==="recording")r.stop();},125);
     }catch(e){
       stopStreams();if(!live.current)return;setPhase("idle");
       setError(e instanceof DOMException&&e.name==="NotAllowedError"
@@ -122,7 +122,13 @@ export default function RecordVoice({ui,concept,initialLang,initialText,onClose,
       onSaved();
     }catch(e){if(live.current){setPhase("idle");setError(e instanceof Error&&e.message==="format"?tr("Формат не підтримується. Оберіть MP3, WAV, OGG, WebM або M4A.","Unsupported format. Choose MP3, WAV, OGG, WebM, or M4A."):tr("Не вдалося зберегти. Запис залишився тут, можна повторити.","Could not save. Your recording is still here to retry."));}}
   }
-  const close=()=>{if(phase!=="send")onClose();};
+  const initialTextVal=initialText??concept.words[initialLang]??"";
+  const dirty=Boolean(clip||text!==initialTextVal||location.trim()||country.trim()||dialect.trim()||speaker.trim());
+  const close=()=>{
+    if(phase==="send")return;
+    if(dirty&&!confirm(tr("Закрити форму? Незбережені дані та запис буде втрачено.","Close the form? Unsaved input and recording will be lost.")))return;
+    onClose();
+  };
   return <Dialog title={tr("Додати свій голос","Add your voice")} close={close} label={tr("Закрити","Close")} wide>
     <form onSubmit={save} className="record-form">
       <p className="form-context">{tr("Фраза","Phrase")} <b>«{phrase}»</b></p>
@@ -138,7 +144,7 @@ export default function RecordVoice({ui,concept,initialLang,initialText,onClose,
           </select></label></div>
         <label>{tr("Місто або місцевість","City or locality")}<input list="atlas-places" value={location} onChange={e=>setPlace(e.target.value)} required maxLength={60} placeholder={tr("Наприклад, Харків","For example, Kharkiv")}/></label>
         <datalist id="atlas-places">{places.map(p=><option value={p[ui]} key={p.en}/>)}</datalist>
-        <button className="text-action place-action" type="button" onClick={()=>setMapOpen(!mapOpen)}><MapPin size={14}/>{lat===null?tr("Позначити місце на мапі","Mark a location on the map"):tr("Місце позначено","Location marked")}{lat!==null&&<Check size={14}/>}</button>
+        <button className="text-action place-action" type="button" onClick={()=>setMapOpen(!mapOpen)}><MapPin size={14}/>{lat===null||lon===null?tr("Позначити місце на мапі","Mark a location on the map"):tr("Місце позначено","Location marked")+` (${lat.toFixed(2)}, ${lon.toFixed(2)})`}{lat!==null&&lon!==null&&<Check size={14}/>}</button>
         {mapOpen&&<div className="map-picker"><p>{tr("Торкніться мапи або введіть приблизні координати.","Tap the map or enter approximate coordinates.")}</p><MiniMap ui={ui} lat={lat} lon={lon} onPick={(a,b)=>{setLat(a);setLon(b);}}/>
           <div className="field-pair"><label>{tr("Широта","Latitude")}<input type="number" min="-90" max="90" step="any" value={lat??""} onChange={e=>setLat(e.target.value===""?null:Number(e.target.value))}/></label><label>{tr("Довгота","Longitude")}<input type="number" min="-180" max="180" step="any" value={lon??""} onChange={e=>setLon(e.target.value===""?null:Number(e.target.value))}/></label></div></div>}
         <details className="optional-fields"><summary>{tr("Ім’я та діалект","Name and dialect")} <small>{tr("за бажанням","optional")}</small></summary><div className="field-pair"><label>{tr("Ім’я або псевдонім","Name or alias")}<input maxLength={48} value={speaker} onChange={e=>setSpeaker(e.target.value)}/></label><label>{tr("Діалект","Dialect")}<input maxLength={60} value={dialect} onChange={e=>setDialect(e.target.value)}/></label></div></details>
