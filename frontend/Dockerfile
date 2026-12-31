@@ -9,6 +9,6 @@ RUN for f in fonts/*.b64; do base64 -d "$f" > "${f%.b64}" && rm "$f" || exit 1; 
 FROM nginx:stable-alpine
 WORKDIR /usr/share/nginx/html
 COPY . .
-RUN rm -rf Dockerfile src fonts
+RUN rm -rf Dockerfile src fonts assets/js/map.js assets/js/app.js assets/js/atlas.js assets/js/recorder.js assets/js/api.js
 COPY --from=build /app/fonts ./fonts
 COPY --from=build /app/atlas.js ./atlas.js

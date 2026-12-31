@@ -41,13 +41,3 @@ export function geography(v:Voice,ui:Ui) {
   const types = {city:["місто","city"],region:["регіон","region"],country:["країна","country"],area:["мовний ареал","language area"]};
   return placeName(v,ui)+" · "+types[v.scope][ui==="uk"?0:1];
 }
-export function contextLabel(concept:string, lang:string, text:string, ui:Ui) {
-  if(concept !== "hello") return "";
-  const variants:Record<string,string> = {
-    "fr:salut":pick(ui,"неформально","informal"),
-    "fr:bonjour":pick(ui,"нейтрально","neutral"),
-    "pt:ola":pick(ui,"Португалія · PT","Portugal · PT"),
-    "pt:oi":pick(ui,"Бразилія · BR","Brazil · BR")
-  };
-  return variants[lang+":"+matchKey(text)] || "";
-}

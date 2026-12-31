@@ -174,3 +174,11 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
 @media(max-width:370px){.about-link{display:none}.topbar{padding-inline:8px}.header-actions{gap:5px}.brand>span{font-size:20px}.search-pane{padding-inline:11px}.player-id strong{font-size:19px}.player-sound{width:48px}}
 @media(max-height:500px) and (max-width:760px){.search-pane h1,.quick{display:none}.topbar{height:42px}.search-pane{padding-top:4px}.search{height:34px}.mobile-modes{margin-top:0}.mobile-modes button{min-height:27px}.map-meta{top:6px}.player{min-height:51px;bottom:12px}.player-id>span,.player-id small{font-size:.62rem}.map-tools{bottom:70px}.map-tools button{height:25px}.dialog{max-height:96dvh}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
+
+@media(max-width:460px){
+  .topbar:has(#mine) .brand>span{display:none}
+  .topbar .header-actions{gap:4px}
+  .topbar .about-link{display:flex;padding:4px}
+}
+@media(max-width:370px){.topbar .brand>span{display:none}}
+.player-id>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

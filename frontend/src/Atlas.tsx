@@ -2,7 +2,7 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {AudioLines, BookOpen, Check, ChevronRight, ExternalLink, Globe, Headphones, Info, Languages, List, MapPin, Mic, Pause, Play, Search, Trash2, Volume2} from "lucide-react";
 import {details,owned,type Recording,type Details} from "./service";
-import {geography,contextLabel,customId,formatTime,labels,langName,langOptions,languageColor,matchKey,pick,placeName,wordFor,type Concept,type Ui,type Voice} from "./model";
+import {geography,customId,formatTime,labels,langName,langOptions,languageColor,matchKey,pick,placeName,wordFor,type Concept,type Ui,type Voice} from "./model";
 import WorldMap from "./Map";
 import Dialog from "./Dialog";
 import RecordVoice from "./RecordVoice";
@@ -99,11 +99,13 @@ export default function Atlas({base}:{base:Concept[]}){
     const timer=setInterval(()=>{if(!document.hidden)void refresh()},60000);
     return()=>{ctrl.abort();clearInterval(timer);};
   },[active,reload,concepts]);
-  const stop=useCallback(()=>{playVersion.current++;audio.current?.pause();nowId.current="";setPlaying(false);setAudioError(false);setTime(0);setDuration(0);},[]);
+  const queue=useRef<Recording[]>([]);
+  const stop=useCallback(()=>{queue.current=[];playVersion.current++;audio.current?.pause();nowId.current="";setPlaying(false);setAudioError(false);setTime(0);setDuration(0);},[]);
   useEffect(()=>{if(!selected||nowId.current&&nowId.current!==selected.id)stop();},[selected?.id,stop]);
   function changeLang(l:Ui){setUi(l);try{localStorage.setItem("howtosay.ui",l);}catch{}}
   function openConcept(c:Concept){
     stop();setActive(c.id);setRaw(displayWord(c));setQuery("");showSuggest(false);setFocusIndex(0);searchRef.current?.blur();listBox.current?.scrollTo(0,0);
+    if(active===c.id&&!loading&&!voices.length){setTab("words");showMobileList(true);return;}
     if(active!==c.id){setPayload(empty);setLoading(true);networkFail(false);setSelectedId("");}
     const known=concepts.has(c.id);
     setTab(known?"voices":"words");showMobileList(!known);
@@ -116,7 +118,15 @@ export default function Atlas({base}:{base:Concept[]}){
     if(exact){openConcept(exact);return;}
     openConcept({id:customId(s),words:{},aliases:[s]});
   }
-  function playVoice(v:Recording){
+  function playAll(){
+    const [first,...tail]=voices;
+    if(!first)return;
+    stop();showMobileList(false);
+    queue.current=tail;
+    playVoice(first,true);
+  }
+  function playVoice(v:Recording,continuous=false){
+    if(!continuous)queue.current=[];
     const a=audio.current;if(!a)return;const same=nowId.current===v.id;
     if(same&&!a.paused){a.pause();return;}
     const version=++playVersion.current;
@@ -182,7 +192,7 @@ export default function Atlas({base}:{base:Concept[]}){
         <div className="mobile-modes"><button aria-pressed={!mobileList} onClick={()=>showMobileList(false)}><Globe size={15}/>{tr("Мапа","Map")}</button><button aria-pressed={mobileList} onClick={()=>showMobileList(true)}><List size={16}/>{tr("Голоси й переклади","Voices & words")}</button></div>
       </section>
       <section className="list-pane" ref={listBox} aria-label={tr("Результати пошуку","Search results")}>
-        <div className="phrase-title"><div><span>{tr("Обрана фраза","Selected phrase")}</span><h2 dir="auto">{phrase}</h2></div><span className="phrase-symbol"><AudioLines size={23}/></span></div>
+        <div className="phrase-title"><div><span>{tr("Обрана фраза","Selected phrase")}</span><h2 dir="auto">{phrase}</h2></div>{voices.length>0&&<button className="phrase-symbol" onClick={playAll} aria-label={tr("Слухати всі","Play all")} title={tr("Слухати всі","Play all")}><AudioLines size={23}/></button>}</div>
         <div className="result-tabs"><button aria-pressed={tab==="voices"} onClick={()=>setTab("voices")}>{tr("Голоси","Voices")} <b>{voices.length}</b></button><button aria-pressed={tab==="words"} onClick={()=>setTab("words")}>{tr("Переклади","Translations")} <b>{terms.length}</b></button></div>
         <div className="result-scroll">
         {loading?<p className="empty" role="status">{tr("Завантаження…","Loading…")}</p>:networkError&&!voices.length?null:tab==="voices"?voices.length?voices.map(v=><button key={v.id} className={"voice-row "+(selected?.id===v.id?"chosen":"")} onClick={()=>{playVoice(v);showMobileList(false);}} aria-label={tr("Слухати","Listen")+" · "+v.text+" · "+placeName(v,ui)}>
@@ -194,9 +204,9 @@ export default function Atlas({base}:{base:Concept[]}){
         </div>
         {networkError&&<button className="retry-list" onClick={()=>setReload(n=>n+1)}>{tr("Не вдалося оновити спільні записи. Повторити","Could not refresh shared recordings. Retry")}</button>}
       </section>
-      <WorldMap ui={ui} voices={voices} selected={selected} onVoice={playVoice} player={player}/>
+      <WorldMap ui={ui} voices={voices} selected={selected} onVoice={v=>playVoice(v)} player={player}/>
     </main>
-    <audio ref={audio} preload="none" onPlaying={()=>setPlaying(true)} onPause={()=>setPlaying(false)} onEnded={()=>{setPlaying(false);setTime(0);}} onLoadedMetadata={e=>{const d=e.currentTarget.duration;if(Number.isFinite(d))setDuration(d);}} onTimeUpdate={e=>{if(!e.currentTarget.ended)setTime(e.currentTarget.currentTime);}} onError={()=>{if(nowId.current){setPlaying(false);setAudioError(true);}}}/>
+    <audio ref={audio} preload="none" onPlaying={()=>setPlaying(true)} onPause={()=>setPlaying(false)} onEnded={()=>{setPlaying(false);setTime(0);const next=queue.current.shift();if(next)playVoice(next,true);}} onLoadedMetadata={e=>{const d=e.currentTarget.duration;if(Number.isFinite(d))setDuration(d);}} onTimeUpdate={e=>{if(!e.currentTarget.ended)setTime(e.currentTarget.currentTime);}} onError={()=>{if(nowId.current){setPlaying(false);setAudioError(true);}}}/>
     {notice&&<div role="status" className="toast"><Check size={16}/>{notice}</div>}
     {record&&<RecordVoice key={active} ui={ui} concept={concept} initialLang={record.lang} initialText={record.text} onClose={()=>setRecord(null)} onSaved={saved}/>}
     {about&&<Dialog title={about==="mine"?tr("Мої записи","My recordings"):about==="about"?tr("Про атлас","About the atlas"):tr("Про запис","Recording details")} close={()=>{if(!deleteBusy)setAbout(null);}} label={tr("Закрити","Close")}>
