@@ -56,6 +56,8 @@ public class PhraseDetails {
         String key = phrase.getId();
         List<Map<String,Object>> rows = new ArrayList<>();
         var query = Query.query(Criteria.where("phraseKey").is(key).and("status").is("approved"));
+        query.fields().exclude("importAudio").exclude("importDigest").exclude("reviewNote")
+            .exclude("importProvider").exclude("importRef").exclude("reviewedAt");
         for (Document doc : mongo.find(query,Document.class,"archive")) {
             doc.remove("_id");
             doc.remove("reported");

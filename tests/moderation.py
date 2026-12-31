@@ -158,3 +158,42 @@ if os.getenv('CHECK_BACKUP') == '1':
 call('admin/'+item+'/audio', headers=admin, expected=404)
 call('recordings/mine', headers={'X-Owner-Key':key},expected=404)
 print('Moderation, retry, report, playback and deletion passed')
+
+# The build never depends on external providers. Seed a prepared review fixture
+# directly into the disposable MongoDB only, then use the real HTTP API.
+imports = 'admin/recordings/imports'
+call(imports+'?status=pending',expected=401)
+def queue(status,page=0):
+    return json.loads(call(imports+'?status='+status+'&page='+str(page),headers=admin))
+pending=queue('pending')
+assert pending['counts']['pending']==28, pending['counts']
+candidates=pending['rows']+queue('pending',1)['rows']
+assert len({r['id'] for r in candidates})==28
+candidate=next(r for r in candidates if r['phraseKey']=='water' and r['language']=='uk')
+assert candidate['city']=='Київ'
+cid=candidate['id']
+action=imports+'/'+cid
+public=candidate['audioUrl'].removeprefix('/api/')
+def decide(decision, expected=200, confirmed=False):
+    call(action+'/review?decision='+decision+'&confirmed='+str(confirmed).lower(),'PUT',b'',admin,expected)
+call(public,expected=404)
+decide('approve',409,True)
+import base64
+fixture_audio=base64.b64encode(clip).decode()
+script='db.archive.updateOne({_id:"'+cid+'"},{$set:{status:"ready",importAudio:BinData(0,"'+fixture_audio+'")}})'
+subprocess.run(['docker','compose','exec','-T','mongo','mongosh','--quiet','howtosaymap','--eval',script],check=True)
+call(public,expected=404)
+assert call(action+'/audio',headers=admin)==clip
+assert 'importAudio' not in queue('ready')['rows'][0]
+decide('approve',400)
+decide('approve',confirmed=True)
+assert call(public)==clip
+published=next(v for v in details('water')['recordings'] if v['id']==cid)
+assert published['credit']==candidate['credit'] and published['licenseUrl']==candidate['licenseUrl']
+assert not {'importAudio','reviewNote','importDigest'}.intersection(published)
+decide('reject')
+call(public,expected=404)
+assert not details('water')['recordings']
+decide('restore')
+assert queue('pending')['counts']['pending']==28
+print('Archive import queue, privacy, attribution, publication and withdrawal passed')
