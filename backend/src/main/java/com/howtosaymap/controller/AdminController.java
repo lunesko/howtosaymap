@@ -157,33 +157,33 @@ public class AdminController {
     }
 
     @GetMapping("/imports")
-    public Map<String,Object> imports(@RequestHeader("X-Admin-Token") String token,
+    public Map<String,Object> imports(@RequestHeader(value="X-Admin-Token",required=false) String token,
             @RequestParam String status,@RequestParam(defaultValue="0") int page) {
         verifyToken(token);
         return imports.list(status,page);
     }
 
     @PutMapping("/imports/search")
-    public Map<String,Integer> search(@RequestHeader("X-Admin-Token") String token,
+    public Map<String,Integer> search(@RequestHeader(value="X-Admin-Token",required=false) String token,
             @RequestParam String provider,@RequestParam String key,@RequestParam String lang){
         verifyToken(token);
         return Map.of("added",imports.discover(provider,key,lang));
     }
 
     @PutMapping("/imports/{id}/prepare")
-    public void prepare(@RequestHeader("X-Admin-Token") String token,@PathVariable String id){
+    public void prepare(@RequestHeader(value="X-Admin-Token",required=false) String token,@PathVariable String id){
         verifyToken(token);
         imports.prepare(id);
     }
 
     @GetMapping(value="/imports/{id}/audio",produces="audio/wav")
-    public byte[] importedPreview(@RequestHeader("X-Admin-Token") String token,@PathVariable String id){
+    public byte[] importedPreview(@RequestHeader(value="X-Admin-Token",required=false) String token,@PathVariable String id){
         verifyToken(token);
         return imports.audio(id,true);
     }
 
     @PutMapping("/imports/{id}/review")
-    public void review(@RequestHeader("X-Admin-Token") String token,@PathVariable String id,
+    public void review(@RequestHeader(value="X-Admin-Token",required=false) String token,@PathVariable String id,
             @RequestParam String decision,@RequestParam(defaultValue="false") boolean confirmed){
         verifyToken(token);
         imports.review(id,decision,confirmed);
