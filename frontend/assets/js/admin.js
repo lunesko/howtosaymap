@@ -13,6 +13,8 @@ function stop() {
 function logout() {
   version++;
   token = '';
+  cancelBatch=true; importVersion++; $('imports').open=false; $('importRows').replaceChildren();
+  $('importStats').textContent=''; $('importProgress').textContent='';
   stop();
   $('rows').replaceChildren();
   main.hidden = true;
@@ -144,6 +146,7 @@ async function refresh() {
 }
 async function dictionary() {
   const terms = await (await fetch('/api/phrases')).json();
+  updateTerms(terms);
   $('terms').replaceChildren(new Option('Нова фраза',''),...terms.map(t=>new Option(t.labelUk,t.id)));
   $('terms').onchange = () => {
     const term = terms.find(t=>t.id === $('terms').value);
@@ -175,3 +178,172 @@ $('prev').onclick = () => {page--; run(refresh);};
 $('next').onclick = () => {page++; run(refresh);};
 $('logout').onclick = logout;
 window.addEventListener('pagehide',logout);
+
+// Imported audio stays separate from community submissions and their ownership keys.
+let importVersion=0, importPage=0, cancelBatch=false, running=false, termsForImport=[];
+const names=new Intl.DisplayNames(['uk'],{type:'language'});
+function updateTerms(terms){
+  termsForImport=terms;
+  $('importPhrase').replaceChildren(new Option('Усі без голосу',''),
+    ...terms.map(t=>new Option(t.labelUk+' ('+t.voiceCount+')',t.id)));
+  updateLanguages();
+}
+function updateLanguages(){
+  const current=$('importLang').value;
+  const langs=new Set();
+  for(const t of selectedTerms())for(const lang of Object.keys(t.words))langs.add(lang);
+  $('importLang').replaceChildren(...[...langs].sort().map(lang=>new Option(names.of(lang),lang)));
+  if(langs.has(current))$('importLang').value=current;
+  else if(langs.has('uk'))$('importLang').value='uk';
+}
+function selectedTerms(){
+  const id=$('importPhrase').value;
+  return termsForImport.filter(t=>id?t.id===id:!t.voiceCount);
+}
+function node(tag,text){
+  const el=document.createElement(tag);
+  el.textContent=text;
+  return el;
+}
+function link(label,url){
+  const a=node('a',label);
+  a.href=url;
+  a.target='_blank';
+  a.rel='noopener noreferrer';
+  return a;
+}
+function importedCard(row){
+  const path='/imports/'+encodeURIComponent(row.id);
+  const card=document.createElement('article');
+  const term=termsForImport.find(t=>t.id===row.phraseKey);
+  card.append(node('h3',row.phraseText+' · '+names.of(row.language)+' → '+(term?.labelUk||row.phraseKey)),
+    node('p',row.city+' · '+({area:'орієнтир, місце невідоме',country:'країна',city:'місто'})[row.scope]),
+    link(row.importProvider==='commons'?'Wikimedia Commons':'Tatoeba',row.source),' · ',
+    link(row.license,row.licenseUrl),' · ',row.attributionUrl?link(row.credit,row.attributionUrl):row.credit);
+  if(row.reviewNote)card.append(node('p',row.reviewNote));
+  const actions=document.createElement('div');
+  actions.className='actions';
+  const review=async decision=>{
+    await request(path+'/review?decision='+decision+'&confirmed='+(decision==='approve'),'PUT');
+    await refreshImports();
+    await dictionary();
+  };
+  if(row.status==='pending'){
+    actions.append(button('Завантажити аудіо',async()=>{
+      await request(path+'/prepare','PUT');
+      $('importProgress').textContent='Готово. Відкрийте чергу «Прослухати».';
+      await refreshImports();
+    }));
+  }
+  if(row.status==='ready'||row.status==='approved'){
+    let heard=false;
+    const confirmBox=document.createElement('input');
+    confirmBox.type='checkbox';
+    const publish=button('Опублікувати',()=>review('approve'));
+    const gate=()=>{publish.disabled=!heard||!confirmBox.checked;};
+    confirmBox.onchange=gate;
+    gate();
+    actions.append(button('Прослухати',async()=>{
+      const blob=await (await request(path+'/audio')).blob();
+      if(!card.isConnected||!token)return;
+      stop();
+      player=new Audio(URL.createObjectURL(blob));
+      player.controls=true;
+      const preview=player;
+      preview.addEventListener('ended',()=>{
+        heard=preview.played.length===1&&preview.played.start(0)<0.1&&preview.played.end(0)>=preview.duration-0.1;
+        gate();
+      });
+      card.insertBefore(preview,actions);
+      await preview.play();
+    }));
+    if(row.status==='ready'){
+      const label=document.createElement('label');
+      label.className='check';
+      label.append(confirmBox,'Перевірено звук, фразу, місце, автора та ліцензію за джерелом');
+      card.append(label);
+      actions.append(publish);
+    }
+  }
+  if(row.status==='rejected')actions.append(button('Повернути в кандидати',()=>review('restore')));
+  else actions.append(button(row.status==='approved'?'Зняти з публікації':'Відхилити',async()=>{
+    if(confirm('Вилучити локальне аудіо та відхилити запис?'))await review('reject');
+  }));
+  card.append(actions);
+  return card;
+}
+async function getImports(status,page){
+  return (await request('/imports?status='+status+'&page='+page)).json();
+}
+async function refreshImports(){
+  const seq=++importVersion;
+  const status=$('importState').value;
+  const {rows,counts}=await getImports(status,importPage);
+  if(seq!==importVersion||!token)return;
+  if(!rows.length&&importPage){importPage--;return refreshImports();}
+  stop();
+  $('importStats').textContent=[...$('importState').options].map(o=>o.text+' · '+counts[o.value]).join(' | ');
+  $('importRows').replaceChildren(...rows.map(importedCard));
+  if(!rows.length)$('importRows').textContent='Черга порожня';
+  $('importPage').textContent=String(importPage+1);
+  $('importPrev').disabled=!importPage;
+  $('importNext').disabled=(importPage+1)*20>=counts[status];
+  $('prepareAll').disabled=running||!counts.pending;
+}
+async function batch(search){
+  if(running)return;
+  running=true;
+  cancelBatch=false;
+  $('discover').disabled=$('prepareAll').disabled=true;
+  $('cancelImport').hidden=false;
+  const progress=$('importProgress');
+  const lang=$('importLang').value, provider=$('provider').value;
+  try{
+    const work=[];
+    if(search){
+      const selection=$('importPhrase').value;
+      if(!selection)termsForImport=await (await fetch('/api/phrases',{cache:'no-store'})).json();
+      for(const t of selectedTerms())if(t.words[lang])work.push(t.id);
+    }else{
+      for(let i=0;!cancelBatch&&token;i++){
+        const {rows,counts}=await getImports('pending',i);
+        work.push(...rows.map(r=>r.id));
+        if(work.length>=counts.pending||!rows.length)break;
+      }
+    }
+    let added=0,errors=0,done=0;
+    for(const key of work){
+      if(cancelBatch||!token)break;
+      progress.textContent='Обробка '+(done+1)+' / '+work.length;
+      try{
+        if(search){
+          const result=await request('/imports/search?'+new URLSearchParams({provider,key,lang}),'PUT');
+          added+=(await result.json()).added;
+        }else{
+          await request('/imports/'+encodeURIComponent(key)+'/prepare','PUT');
+          added++;
+        }
+      }catch{errors++;}
+      done++;
+      if(done<work.length)await new Promise(resolve=>setTimeout(resolve,1200));
+    }
+    if(!token)return;
+    progress.textContent='Оброблено '+done+' з '+work.length+'. '+(search?'Нових кандидатів':'Завантажено')+
+      ' — '+added+'. Помилки або дублікати — '+errors+'.';
+    $('importState').value=search?'pending':'ready';
+    importPage=0;
+  }finally{
+    running=false;
+    $('cancelImport').hidden=true;
+    $('discover').disabled=false;
+    if(token)await refreshImports();
+  }
+}
+$('discovery').onsubmit=e=>{e.preventDefault();run(()=>batch(true));};
+$('importPhrase').onchange=updateLanguages;
+$('cancelImport').onclick=()=>{cancelBatch=true;};
+$('prepareAll').onclick=()=>run(()=>batch(false));
+$('imports').ontoggle=()=>{if($('imports').open)run(refreshImports);else stop();};
+$('importState').onchange=()=>{importPage=0;run(refreshImports);};
+$('importPrev').onclick=()=>{importPage--;run(refreshImports);};
+$('importNext').onclick=()=>{importPage++;run(refreshImports);};

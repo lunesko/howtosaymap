@@ -96,6 +96,16 @@ try {
   await admin.goto('/admin/');
   await admin.fill('input[name=token]',process.env.ADMIN_TOKEN);
   await admin.click('#login button');
+  await admin.click('#imports summary');
+  await admin.locator('#importStats',{hasText:'Кандидати · 28'}).waitFor();
+  assert.equal(await admin.locator('#importRows article').count(),20);
+  await admin.click('#importNext');
+  await admin.locator('#importPage',{hasText:'2'}).waitFor();
+  assert.equal(await admin.locator('#importRows article').count(),8);
+  await admin.selectOption('#importPhrase','water');
+  await admin.selectOption('#importLang','uk');
+  await admin.selectOption('#provider','tatoeba');
+  await admin.click('#imports summary');
   await admin.locator('#rows article button',{hasText:'Прослухати'}).click();
   await admin.waitForFunction(()=>document.querySelector('article audio')?.currentTime > 0);
   await admin.click('[data-action=approved]');
