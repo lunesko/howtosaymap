@@ -19,6 +19,7 @@ public class Phrase {
     }
     public java.util.List<String> getAliases() { return aliases; }
 
+    public void setAliases(java.util.List<String> values) { aliases = values; }
     private String labelUk;
     private String labelEn;
     private int sortOrder;

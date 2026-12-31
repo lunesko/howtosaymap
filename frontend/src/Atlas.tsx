@@ -1,7 +1,7 @@
 "use client";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {AudioLines, BookOpen, Check, ChevronRight, ExternalLink, Globe, Headphones, Info, Languages, List, MapPin, Mic, Pause, Play, Search, Trash2, Volume2} from "lucide-react";
-import {details,owned,type Recording,type Details} from "./service";
+import {details,owned,recoverUploads,type Recording,type Details} from "./service";
 import {geography,customId,formatTime,labels,langName,langOptions,languageColor,matchKey,pick,placeName,wordFor,type Concept,type Ui,type Voice} from "./model";
 import WorldMap from "./Map";
 import Dialog from "./Dialog";
@@ -42,11 +42,13 @@ function OtherTranslation({ui,phrase}:{ui:Ui;phrase:string}){
     <button className="btn btn-light" type="button" disabled={status==="busy"} onClick={translate}><Languages size={16}/>{status==="busy"?tr("Перекладаємо…","Translating…"):tr("Перекласти","Translate")}</button>
     <small>{tr("Для перекладу текст отримає MyMemory.","The text is sent to MyMemory for translation.")}</small>
     {value&&<div className="remote-result"><strong>{value}</strong><small>MyMemory</small></div>}
-    {status==="error"&&<p className="inline-error" role="status">{tr("Сервіс перекладу зараз недоступний. Можна додати власний переклад і голос.","Translation is unavailable right now. You can add your own translation and voice.")}</p>}
+    {status==="error"&&<p className="inline-error" role="status">{tr("Сервіс перекладу зараз недоступний. Для запису виберіть фразу зі словника.","Translation is unavailable right now. Select a dictionary phrase to record.")}</p>}
   </div>;
 }
 export default function Atlas({base}:{base:Concept[]}){
-  const concepts=useMemo(()=>new Map(base.map(c=>[c.id,c])),[base]);
+  const [catalog,setCatalog]=useState(base);
+  const concepts=useMemo(()=>new Map(catalog.map(c=>[c.id,c])),[catalog]);
+  const [report,setReport]=useState<"idle"|"sending"|"sent"|"error">("idle");
   const byId=concepts;
   const [ui,setUi]=useState<Ui>("uk"),[query,setQuery]=useState(""),[suggest,showSuggest]=useState(false),[focusIndex,setFocusIndex]=useState(0);
   const [active,setActive]=useState(concepts.get(params.get("phrase")||"")?.id||"hello");
@@ -58,6 +60,23 @@ export default function Atlas({base}:{base:Concept[]}){
   const [record,setRecord]=useState<{lang:string;text?:string}|null>(null);
   const [notice,setNotice]=useState(""),[playing,setPlaying]=useState(false),[duration,setDuration]=useState(0),[time,setTime]=useState(0),[audioError,setAudioError]=useState(false);
   const [mine,setMine]=useState(owned),[deleteBusy,isDeleting]=useState(false);
+  useEffect(()=>{
+    let live=true;
+    const refresh=async(index:boolean)=>{
+      if(document.hidden)return;
+      void recoverUploads().then(()=>{if(live)setMine(owned());}).catch(()=>{});
+      if(!index)return;
+      try{
+        const response=await fetch("/api/phrases",{cache:"no-store",signal:AbortSignal.timeout(10000)});
+        if(!response.ok)return;
+        const next:Concept[]=await response.json();
+        if(live&&next.some(c=>c.id==="hello"))setCatalog(next);
+      }catch{}
+    };
+    void refresh(reload>0);
+    const timer=setInterval(()=>refresh(true),60000);
+    return ()=>{live=false;clearInterval(timer);};
+  },[reload]);
   const audio=useRef<HTMLAudioElement>(null),nowId=useRef(""),playVersion=useRef(0),searchRef=useRef<HTMLInputElement>(null),listBox=useRef<HTMLElement>(null);
   const tr=(a:string,b:string)=>pick(ui,a,b);
   const displayWord=(c:Concept)=>c.id.startsWith("user:")?(c.aliases[0]||wordFor(c,ui)):wordFor(c,ui);
@@ -72,7 +91,7 @@ export default function Atlas({base}:{base:Concept[]}){
     const rated=Array.from(concepts.values()).map(c=>{
       const keys=labels(c);return {c,n:keys.includes(q)?0:keys.some(k=>k.startsWith(q))?1:keys.some(k=>k.includes(q))?2:3};
     }).filter(x=>x.n<3).sort((a,b)=>a.n-b.n);
-    return rated.slice(0,5).map(x=>x.c);
+    return rated.slice(0,Math.max(5,rated.filter(x=>x.n===0).length)).map(x=>x.c);
   },[query,concepts]);
   useEffect(()=>{
     try{const val=localStorage.getItem("howtosay.ui");if(val==="en"||val==="uk")setUi(val);
@@ -83,7 +102,7 @@ export default function Atlas({base}:{base:Concept[]}){
   useEffect(()=>{
     if(!concepts.has(active)){setLoading(false);return;}
     const ctrl=new AbortController();
-    let pending=false;
+    let pending=false,initial=true;
     async function refresh(){
       if(pending)return;
       pending=true;
@@ -91,14 +110,14 @@ export default function Atlas({base}:{base:Concept[]}){
         const data=await details(active,AbortSignal.any([ctrl.signal,AbortSignal.timeout(12000)]));
         if(ctrl.signal.aborted)return;
         setPayload(data);networkFail(false);
-        if(!data.recordings.length){setTab("words");showMobileList(true);}
+        if(initial&&!data.recordings.length){setTab("words");showMobileList(true);}initial=false;
       }catch{if(!ctrl.signal.aborted)networkFail(true);}
       finally{pending=false;if(!ctrl.signal.aborted)setLoading(false);}
     }
     void refresh();
     const timer=setInterval(()=>{if(!document.hidden)void refresh()},60000);
     return()=>{ctrl.abort();clearInterval(timer);};
-  },[active,reload,concepts]);
+  },[active,reload]);
   const queue=useRef<Recording[]>([]);
   const stop=useCallback(()=>{queue.current=[];playVersion.current++;audio.current?.pause();nowId.current="";setPlaying(false);setAudioError(false);setTime(0);setDuration(0);},[]);
   useEffect(()=>{if(!selected||nowId.current&&nowId.current!==selected.id)stop();},[selected?.id,stop]);
@@ -114,8 +133,9 @@ export default function Atlas({base}:{base:Concept[]}){
   function search(value:string){
     const s=value.trim();if(!s)return;
     const q=matchKey(s);if(!q)return;
-    const exact=Array.from(concepts.values()).find(c=>labels(c).includes(q));
-    if(exact){openConcept(exact);return;}
+    const exact=Array.from(concepts.values()).filter(c=>labels(c).includes(q));
+    if(exact.length>1){searchRef.current?.focus();showSuggest(true);setFocusIndex(0);return;}
+    if(exact.length){openConcept(exact[0]);return;}
     openConcept({id:customId(s),words:{},aliases:[s]});
   }
   function playAll(){
@@ -150,6 +170,13 @@ export default function Atlas({base}:{base:Concept[]}){
     }catch{alert(tr("Не вдалося видалити запис.","Could not remove recording."));}
     finally{isDeleting(false);}
   }
+  async function flagRecording(id:string){
+    setReport("sending");
+    try{
+      const res=await fetch("/api/recordings/"+encodeURIComponent(id)+"/report",{method:"POST",signal:AbortSignal.timeout(10000)});
+      setReport(res.ok?"sent":"error");
+    }catch{setReport("error");}
+  }
   async function share(){
     if(!selected)return;
     const url=location.origin+"/?"+new URLSearchParams({phrase:active,voice:selected.id});
@@ -165,7 +192,7 @@ export default function Atlas({base}:{base:Concept[]}){
     <div className="player-id"><span><MapPin size={13}/>{placeName(selected,ui)}</span><strong dir="auto">{selected.text}</strong><small>{flagNames(selected,ui)}</small></div>
     <div className="player-sound">{audioError?<button className="audio-error" onClick={()=>playVoice(selected)}>{tr("Звук недоступний. Повторити","Audio unavailable. Retry")}</button>:
       <><div className="sound-track" aria-hidden="true">{selected.peaks?.length?selected.peaks.map((n,i)=><i key={i} className={i/selected.peaks!.length<viewedTime/(viewedDuration||1)?"passed":""} style={{height:Math.max(3,n*29)+"px"}}/>):<span className="simple-track"><i style={{width:100*viewedTime/(viewedDuration||1)+"%"}}/></span>}</div><div className="player-time">{formatTime(viewedTime)}{viewedDuration>0&&" / "+formatTime(Math.max(1,Math.ceil(viewedDuration)))}</div></>}
-    </div><button className="player-info" aria-label={tr("Про запис і джерело","Recording details and source")} title={tr("Про запис","Recording details")} onClick={()=>{setAbout("voice");}}><Info size={19}/></button>
+    </div><button className="player-info" aria-label={tr("Про запис і джерело","Recording details and source")} title={tr("Про запис","Recording details")} onClick={()=>{queue.current=[];audio.current?.pause();setReport("idle");setAbout("voice");}}><Info size={19}/></button>
   </div>:null;
   return <div className="atlas">
     <header className="topbar"><Brand ui={ui} onClick={()=>openConcept(concepts.get("hello")!)}/>
@@ -217,11 +244,15 @@ export default function Atlas({base}:{base:Concept[]}){
         <div className="about-counts"><span><b>{base.length}</b>{tr("фраз у словнику","dictionary phrases")}</span><span><b>{voices.length}</b>{tr("голосів для цієї фрази","voices for this phrase")}</span></div>
         <p>{tr("Точка позначає місто, регіон або країну, яку вказує джерело. Для мовного ареалу показано орієнтир. Точки поруч об’єднані в групу.","Pins represent a city, region or country given by a source. Language-area markers are approximate. Nearby recordings are grouped.")}</p>
         <details><summary>{tr("Диктори, джерела та ліцензії","Speakers, sources and licences")}</summary>{voices.map(v=><Source key={v.id} v={v} ui={ui}/>)}</details>
-        <a href="/privacy.html">{tr("Конфіденційність","Privacy")}</a><p className="fine">{tr("Картографічні дані","Map data")} · <a target="_blank" rel="noreferrer" href="https://www.naturalearthdata.com/about/terms-of-use/">Natural Earth, public domain</a></p>
+        <a href={ui==="uk"?"/privacy.html":"/privacy.html#en"}>{tr("Конфіденційність","Privacy")}</a><p className="fine">{tr("Картографічні дані","Map data")} · <a target="_blank" rel="noreferrer" href="https://www.naturalearthdata.com/about/terms-of-use/">Natural Earth, public domain</a></p>
       </div>:selected&&<div className="about-content"><h3 dir="auto">{selected.text}</h3><p>{flagNames(selected,ui)} · {placeName(selected,ui)}</p>
         <p>{tr("Диктор","Speaker")} · <b>{selected.speaker||tr("Учасник атласу","Atlas contributor")}</b></p>
         <p className="fine">{selected.community?tr("Місце вибрав автор запису.","The contributor chose this location."):selected.scope==="area"?tr("Позначено мовний ареал. Місто диктора невідоме.","Language area only. The speaker’s city is unknown."):selected.scope==="country"?tr("Точка представляє країну. Місто диктора не встановлено.","This pin represents a country. The speaker’s city is unknown."):selected.scope==="region"?tr("Точка представляє регіон походження запису.","This pin represents the recording’s region."):tr("Місто вказане в джерелі запису.","The recording source identifies this city.")}</p>
-        <Source v={selected} ui={ui}/><button className="text-action" onClick={share}>{tr("Поділитися","Share")}</button></div>}
+        <Source v={selected} ui={ui}/>
+        <p role="status">{report==="sent"?tr("Скаргу передано модератору.","Report sent to the moderator."):
+          <button className="text-action" disabled={report==="sending"} onClick={()=>flagRecording(selected.id)}>
+            {report==="error"?tr("Помилка. Повторити скаргу","Failed. Retry report"):tr("Поскаржитися на запис","Report this recording")}
+          </button>}</p><button className="text-action" onClick={share}>{tr("Поділитися","Share")}</button></div>}
     </Dialog>}
   </div>;
 }

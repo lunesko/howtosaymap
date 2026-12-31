@@ -50,6 +50,19 @@ function card(row) {
   const path = '/' + encodeURIComponent(row.id);
   const actions = document.createElement('div');
   actions.className = 'actions';
+  if ($('filter').value === 'archive') {
+    const link = document.createElement('a');
+    link.href = '/?' + new URLSearchParams({phrase:row.phraseKey, voice:row.id});
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.textContent = 'Відкрити запис';
+    actions.append(link,button('Закрити скаргу',async () => {
+      await request('/archive'+path+'/report','DELETE');
+      await refresh();
+    }));
+    article.append(title,actions);
+    return article;
+  }
   actions.append(button('Прослухати', async () => {
     const blob = await (await request(path + '/audio')).blob();
     if (!article.isConnected) return;

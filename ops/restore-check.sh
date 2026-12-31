@@ -16,4 +16,10 @@ docker exec "$db" mongosh --quiet howtosaymap --eval 'db.recordings.find({audioK
 while IFS= read -r key; do
   test -s "$work/incoming/${key#incoming/}"
 done < "$work/keys"
+# Pending deletions may still own files, but those files are never publicly served.
+docker exec "$db" mongosh --quiet howtosaymap --eval 'db.recordings.find({cleanupKey:{$type:"string"}}).forEach(r=>print(r.cleanupKey))' > "$work/deleting"
+sed 's|^incoming/||' "$work/keys" "$work/deleting" | LC_ALL=C sort -u > "$work/known"
+find "$work/incoming" -type f -printf '%P\n' | LC_ALL=C sort > "$work/files"
+LC_ALL=C comm -23 "$work/files" "$work/known" > "$work/unreferenced"
+test ! -s "$work/unreferenced" || { echo "Unreferenced audio in backup" >&2; exit 1; }
 echo "Restored MongoDB and verified $(wc -l < "$work/keys") audio references"

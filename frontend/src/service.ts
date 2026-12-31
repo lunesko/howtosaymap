@@ -36,3 +36,23 @@ export function owned():Owned {
   }catch{}
   return result;
 }
+
+type Receipt={id:string;phraseText:string;city:string};
+export function remember(pending:string,token:string,row:Receipt){
+  localStorage.setItem("atlas.own."+row.id,JSON.stringify({key:token,label:row.phraseText+" · "+row.city}));
+  localStorage.removeItem(pending);
+}
+export async function recoverUploads(){
+  for(const pending of Object.keys(localStorage).filter(k=>k.startsWith("atlas.pending."))){
+    try {
+      const token=localStorage.getItem(pending);
+      if(!token)continue;
+      const r=await fetch("/api/recordings/mine",{headers:{"X-Owner-Key":token},cache:"no-store",signal:AbortSignal.timeout(8000)});
+      if(r.ok){
+        const row=await r.json();
+        if(localStorage.getItem(pending)===token)remember(pending,token,row);
+      }
+      // An earlier POST may still be in flight. Keep its key for another check.
+    }catch{}
+  }
+}

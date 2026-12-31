@@ -79,6 +79,8 @@ public class AdminController {
             @RequestParam(defaultValue="0") int page) {
         verifyToken(token);
         var counts = new java.util.LinkedHashMap<String,Long>();
+        var archive = Query.query(Criteria.where("reported").is(true));
+        counts.put("archive", db.count(archive, "archive"));
         Criteria selected = null;
         for (RecordingStatus status : RecordingStatus.values()) {
             var criteria = Criteria.where("status").is(status).and("audioKey").ne(null);
@@ -88,11 +90,21 @@ public class AdminController {
         var reported = Criteria.where("reported").is(true);
         counts.put("reported", db.count(Query.query(reported), Recording.class));
         if ("reported".equals(filter)) selected = reported;
+        if (filter.equals("archive") && page >= 0) {
+            archive.with(Sort.by("id")).skip(20L * page).limit(20);
+            return Map.of("counts", counts, "rows", db.find(archive, org.bson.Document.class, "archive"));
+        }
         if (selected == null || page < 0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         var query = Query.query(selected).with(Sort.by(Sort.Direction.DESC,"createdAt","_id"))
             .skip(20L * page).limit(20);
         var rows = db.find(query, Recording.class).stream().map(RecordingResponse::from).toList();
         return Map.of("counts", counts, "rows", rows);
+    }
+
+    @DeleteMapping("/archive/{id}/report")
+    public void resolveArchive(@RequestHeader("X-Admin-Token") String token, @PathVariable String id) {
+        verifyToken(token);
+        db.updateFirst(Query.query(Criteria.where("id").is(id)),new Update().unset("reported"),"archive");
     }
 
     @GetMapping("/{id}/audio")
