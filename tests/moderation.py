@@ -71,6 +71,9 @@ def details(key):
 
 hello = details('hello')
 index = {p['id']:p['aliases'] for p in phrases}
+counts = {p['id']:p['voiceCount'] for p in phrases}
+assert counts['hello'] >= 1 and counts['water'] == 0
+initial_hello_count = counts['hello']
 for voice in json.load(open('backend/src/main/resources/atlas.json'))['voices']:
     if voice['status']=='approved':
         assert voice['phraseText'] in index[voice['phraseKey']]
@@ -110,6 +113,7 @@ def moderate(status):
          {**admin, 'Content-Type':'application/json'})
 moderate('approved')
 assert any(v['id']==row['id'] and v['cityEn']=='Kharkiv' for v in details('hello')['recordings'])
+assert {p['id']:p['voiceCount'] for p in json.loads(call('phrases'))}['hello'] == initial_hello_count + 1
 assert call(audio).startswith(b'RIFF')
 assert row['id'] in [r['id'] for r in json.loads(call('recordings?phraseKey=hello'))]
 call(item+'/report','POST', b'')
@@ -129,6 +133,7 @@ if os.getenv('CHECK_BACKUP') == '1':
             raise RuntimeError('Recording unavailable after restart')
 moderate('rejected')
 assert not any(v['id']==row['id'] for v in details('hello')['recordings'])
+assert {p['id']:p['voiceCount'] for p in json.loads(call('phrases'))}['hello'] == initial_hello_count
 call(audio, expected=404)
 call(item, 'DELETE', headers={'X-Owner-Key':str(uuid.uuid4())}, expected=404)
 # Exercise a temporary storage error on the disposable CI volume only.

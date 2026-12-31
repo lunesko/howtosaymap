@@ -23,3 +23,4 @@ find "$work/incoming" -type f -printf '%P\n' | LC_ALL=C sort > "$work/files"
 LC_ALL=C comm -23 "$work/files" "$work/known" > "$work/unreferenced"
 test ! -s "$work/unreferenced" || { echo "Unreferenced audio in backup" >&2; exit 1; }
 echo "Restored MongoDB and verified $(wc -l < "$work/keys") audio references"
+docker exec "$db" mongosh --quiet howtosaymap --eval 'print("Status counts: " + JSON.stringify(db.recordings.aggregate([{$group:{_id:"$status",count:{$sum:1}}}]).toArray()))'

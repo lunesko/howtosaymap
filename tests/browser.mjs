@@ -53,10 +53,24 @@ try {
     await page.press('.search input','Enter');
     await page.locator('.quick .active',{hasText:expected}).waitFor();
   }
+  // Stage 5: dictionary catalog modal and missing-voice filter
+  await page.click('.quick-all');
+  await page.locator('.catalog-filters button',{hasText:'Потрібен голос'}).click();
+  await page.locator('.catalog-row',{hasText:'Вода'}).waitFor();
+  await page.click('.dialog-head button');
   await page.click('.main-add');
   await page.fill('.record-form input','Привіт із Харкова');
-  await page.getByLabel('Країна',{exact:true}).fill('Україна');
+  // QA-08: city/country mismatch warning and one-click fix
+  await page.getByLabel('Країна',{exact:true}).fill('Франція');
   await page.locator('[list=atlas-places]').fill('Харків');
+  await page.locator('.place-warning').waitFor();
+  await page.locator('.place-warning button').click();
+  assert.equal(await page.getByLabel('Країна',{exact:true}).inputValue(),'Україна');
+  await page.locator('.place-warning').waitFor({state:'detached'});
+  // QA-09: confirm closing a dirty form and keep entered input when dismissed
+  page.once('dialog', d=>d.dismiss());
+  await page.click('.dialog-head button');
+  assert.equal(await page.inputValue('.record-form input'),'Привіт із Харкова');
   await page.click('.record-actions button');
   await page.locator('.recording').waitFor();
   await page.waitForTimeout(1100);
@@ -91,6 +105,8 @@ try {
   await page.getByText('Скаргу передано модератору.').waitFor();
   await page.click('.dialog-head button');
   await page.click('#mine');
+  // QA-14: owner sees published moderation status in My recordings
+  await page.locator('#owned p',{hasText:'Опубліковано'}).waitFor();
   page.once('dialog', d=>d.accept());
   await page.click('#owned button');
   await page.locator('#owned button').waitFor({state:'detached'});

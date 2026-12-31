@@ -1,6 +1,6 @@
 export type Ui = "uk" | "en";
-export type Place = { uk: string; en: string; lat: number; lon: number };
-export type Concept = { id: string; words: Record<string, string>; aliases: string[] };
+export type Place = { uk: string; en: string; lat: number; lon: number; countryUk: string; countryEn: string };
+export type Concept = { id: string; words: Record<string, string>; aliases: string[]; voiceCount?: number };
 
 export type Voice = {
   id: string; concept: string; lang: string; text: string;

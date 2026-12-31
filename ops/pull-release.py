@@ -139,5 +139,35 @@ def sync():
     verify_public(current, sha)
 
 
+def notify_failure(message):
+    webhook = os.environ.get("ALERT_WEBHOOK_URL", "").strip()
+    if not webhook:
+        webhook_file = ROOT / ".alert-webhook"
+        if webhook_file.is_file():
+            webhook = webhook_file.read_text().strip()
+    if not webhook:
+        return
+    try:
+        payload = json.dumps({"text": f"[HowToSayMaps CD] {message}"}).encode("utf-8")
+        req = urllib.request.Request(
+            webhook,
+            data=payload,
+            headers={"Content-Type": "application/json", "User-Agent": "HowToSayMaps-release"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=10):
+            pass
+    except Exception as exc:
+        print(f"Alert webhook failed: {exc.__class__.__name__}", flush=True)
+
+
+def run_with_alerts():
+    try:
+        sync()
+    except Exception as exc:
+        notify_failure(f"Release failed: {exc}")
+        raise
+
+
 if __name__ == "__main__":
-    sync()
+    run_with_alerts()

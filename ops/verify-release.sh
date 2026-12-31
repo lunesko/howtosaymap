@@ -49,6 +49,9 @@ PY
       exit 1
     fi
     grep -q hasAudio "$edge/response.json"
+    # QA-13: ensure distinct forwarded client IPs route cleanly through Caddy -> Nginx
+    curl -fsS -H 'Host: howtosaymaps.com' -H 'X-Forwarded-For: 203.0.113.10' http://127.0.0.1:18080/api/phrases | grep -q '"id":"hello"'
+    curl -fsS -H 'Host: howtosaymaps.com' -H 'X-Forwarded-For: 203.0.113.11' http://127.0.0.1:18080/api/phrases | grep -q '"id":"hello"'
     curl -fsS -H 'Host: tomatnasprava.com.ua' http://127.0.0.1:18080/ | grep -q shop-ok
     test "$(curl -sS -o /dev/null -w '%{redirect_url}' -H 'Host: www.howtosaymaps.com' \
       'http://127.0.0.1:18080/?phrase=hello')" = 'https://howtosaymaps.com/?phrase=hello'

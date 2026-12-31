@@ -3,288 +3,384 @@
     "uk": "Харків",
     "en": "Kharkiv",
     "lat": 50.0,
-    "lon": 36.23
+    "lon": 36.23,
+    "countryUk": "Україна",
+    "countryEn": "Ukraine"
   },
   {
     "uk": "Київ",
     "en": "Kyiv",
     "lat": 50.43,
-    "lon": 30.52
+    "lon": 30.52,
+    "countryUk": "Україна",
+    "countryEn": "Ukraine"
   },
   {
     "uk": "Львів",
     "en": "Lviv",
     "lat": 49.84,
-    "lon": 24.03
+    "lon": 24.03,
+    "countryUk": "Україна",
+    "countryEn": "Ukraine"
   },
   {
     "uk": "Одеса",
     "en": "Odesa",
     "lat": 46.48,
-    "lon": 30.72
+    "lon": 30.72,
+    "countryUk": "Україна",
+    "countryEn": "Ukraine"
   },
   {
     "uk": "Дніпро",
     "en": "Dnipro",
     "lat": 48.46,
-    "lon": 35.05
+    "lon": 35.05,
+    "countryUk": "Україна",
+    "countryEn": "Ukraine"
   },
   {
     "uk": "Лондон",
     "en": "London",
     "lat": 51.51,
-    "lon": -0.13
+    "lon": -0.13,
+    "countryUk": "Велика Британія",
+    "countryEn": "United Kingdom"
   },
   {
     "uk": "Дублін",
     "en": "Dublin",
     "lat": 53.33,
-    "lon": -6.25
+    "lon": -6.25,
+    "countryUk": "Ірландія",
+    "countryEn": "Ireland"
   },
   {
     "uk": "Париж",
     "en": "Paris",
     "lat": 48.87,
-    "lon": 2.33
+    "lon": 2.33,
+    "countryUk": "Франція",
+    "countryEn": "France"
   },
   {
     "uk": "Мадрид",
     "en": "Madrid",
     "lat": 40.4,
-    "lon": -3.68
+    "lon": -3.68,
+    "countryUk": "Іспанія",
+    "countryEn": "Spain"
   },
   {
     "uk": "Лісабон",
     "en": "Lisbon",
     "lat": 38.72,
-    "lon": -9.13
+    "lon": -9.13,
+    "countryUk": "Португалія",
+    "countryEn": "Portugal"
   },
   {
     "uk": "Рим",
     "en": "Rome",
     "lat": 41.9,
-    "lon": 12.48
+    "lon": 12.48,
+    "countryUk": "Італія",
+    "countryEn": "Italy"
   },
   {
     "uk": "Берлін",
     "en": "Berlin",
     "lat": 52.5,
-    "lon": 13.37
+    "lon": 13.37,
+    "countryUk": "Німеччина",
+    "countryEn": "Germany"
   },
   {
     "uk": "Варшава",
     "en": "Warsaw",
     "lat": 52.25,
-    "lon": 21.0
+    "lon": 21.0,
+    "countryUk": "Польща",
+    "countryEn": "Poland"
   },
   {
     "uk": "Краків",
     "en": "Kraków",
     "lat": 50.06,
-    "lon": 19.94
+    "lon": 19.94,
+    "countryUk": "Польща",
+    "countryEn": "Poland"
   },
   {
     "uk": "Стокгольм",
     "en": "Stockholm",
     "lat": 59.33,
-    "lon": 18.05
+    "lon": 18.05,
+    "countryUk": "Швеція",
+    "countryEn": "Sweden"
   },
   {
     "uk": "Афіни",
     "en": "Athens",
     "lat": 37.97,
-    "lon": 23.72
+    "lon": 23.72,
+    "countryUk": "Греція",
+    "countryEn": "Greece"
   },
   {
     "uk": "Прага",
     "en": "Prague",
     "lat": 50.08,
-    "lon": 14.43
+    "lon": 14.43,
+    "countryUk": "Чехія",
+    "countryEn": "Czechia"
   },
   {
     "uk": "Стамбул",
     "en": "Istanbul",
     "lat": 41.02,
-    "lon": 28.97
+    "lon": 28.97,
+    "countryUk": "Туреччина",
+    "countryEn": "Turkey"
   },
   {
     "uk": "Тбілісі",
     "en": "Tbilisi",
     "lat": 41.72,
-    "lon": 44.82
+    "lon": 44.82,
+    "countryUk": "Грузія",
+    "countryEn": "Georgia"
   },
   {
     "uk": "Нью-Йорк",
     "en": "New York",
     "lat": 40.71,
-    "lon": -74.01
+    "lon": -74.01,
+    "countryUk": "США",
+    "countryEn": "United States"
   },
   {
     "uk": "Лос-Анджелес",
     "en": "Los Angeles",
     "lat": 34.05,
-    "lon": -118.24
+    "lon": -118.24,
+    "countryUk": "США",
+    "countryEn": "United States"
   },
   {
     "uk": "Торонто",
     "en": "Toronto",
     "lat": 43.65,
-    "lon": -79.38
+    "lon": -79.38,
+    "countryUk": "Канада",
+    "countryEn": "Canada"
   },
   {
     "uk": "Ванкувер",
     "en": "Vancouver",
     "lat": 49.27,
-    "lon": -123.12
+    "lon": -123.12,
+    "countryUk": "Канада",
+    "countryEn": "Canada"
   },
   {
     "uk": "Монреаль",
     "en": "Montréal",
     "lat": 45.5,
-    "lon": -73.57
+    "lon": -73.57,
+    "countryUk": "Канада",
+    "countryEn": "Canada"
   },
   {
     "uk": "Мехіко",
     "en": "Mexico City",
     "lat": 19.4,
-    "lon": -99.15
+    "lon": -99.15,
+    "countryUk": "Мексика",
+    "countryEn": "Mexico"
   },
   {
     "uk": "Гавана",
     "en": "Havana",
     "lat": 23.13,
-    "lon": -82.37
+    "lon": -82.37,
+    "countryUk": "Куба",
+    "countryEn": "Cuba"
   },
   {
     "uk": "Богота",
     "en": "Bogotá",
     "lat": 4.6,
-    "lon": -74.08
+    "lon": -74.08,
+    "countryUk": "Колумбія",
+    "countryEn": "Colombia"
   },
   {
     "uk": "Ліма",
     "en": "Lima",
     "lat": -12.05,
-    "lon": -77.05
+    "lon": -77.05,
+    "countryUk": "Перу",
+    "countryEn": "Peru"
   },
   {
     "uk": "Сан-Паулу",
     "en": "São Paulo",
     "lat": -23.53,
-    "lon": -46.62
+    "lon": -46.62,
+    "countryUk": "Бразилія",
+    "countryEn": "Brazil"
   },
   {
     "uk": "Буенос-Айрес",
     "en": "Buenos Aires",
     "lat": -34.6,
-    "lon": -58.45
+    "lon": -58.45,
+    "countryUk": "Аргентина",
+    "countryEn": "Argentina"
   },
   {
     "uk": "Каїр",
     "en": "Cairo",
     "lat": 30.05,
-    "lon": 31.25
+    "lon": 31.25,
+    "countryUk": "Єгипет",
+    "countryEn": "Egypt"
   },
   {
     "uk": "Рабат",
     "en": "Rabat",
     "lat": 34.02,
-    "lon": -6.84
+    "lon": -6.84,
+    "countryUk": "Марокко",
+    "countryEn": "Morocco"
   },
   {
     "uk": "Дакар",
     "en": "Dakar",
     "lat": 14.67,
-    "lon": -17.43
+    "lon": -17.43,
+    "countryUk": "Сенегал",
+    "countryEn": "Senegal"
   },
   {
     "uk": "Лагос",
     "en": "Lagos",
     "lat": 6.45,
-    "lon": 3.4
+    "lon": 3.4,
+    "countryUk": "Нігерія",
+    "countryEn": "Nigeria"
   },
   {
     "uk": "Найробі",
     "en": "Nairobi",
     "lat": -1.28,
-    "lon": 36.82
+    "lon": 36.82,
+    "countryUk": "Кенія",
+    "countryEn": "Kenya"
   },
   {
     "uk": "Кейптаун",
     "en": "Cape Town",
     "lat": -33.93,
-    "lon": 18.42
+    "lon": 18.42,
+    "countryUk": "ПАР",
+    "countryEn": "South Africa"
   },
   {
     "uk": "Дубай",
     "en": "Dubai",
     "lat": 25.3,
-    "lon": 55.3
+    "lon": 55.3,
+    "countryUk": "ОАЕ",
+    "countryEn": "United Arab Emirates"
   },
   {
     "uk": "Мумбаї",
     "en": "Mumbai",
     "lat": 19.08,
-    "lon": 72.88
+    "lon": 72.88,
+    "countryUk": "Індія",
+    "countryEn": "India"
   },
   {
     "uk": "Нью-Делі",
     "en": "New Delhi",
     "lat": 28.61,
-    "lon": 77.21
+    "lon": 77.21,
+    "countryUk": "Індія",
+    "countryEn": "India"
   },
   {
     "uk": "Бангкок",
     "en": "Bangkok",
     "lat": 13.75,
-    "lon": 100.52
+    "lon": 100.52,
+    "countryUk": "Таїланд",
+    "countryEn": "Thailand"
   },
   {
     "uk": "Пекін",
     "en": "Beijing",
     "lat": 39.9,
-    "lon": 116.41
+    "lon": 116.41,
+    "countryUk": "Китай",
+    "countryEn": "China"
   },
   {
     "uk": "Сеул",
     "en": "Seoul",
     "lat": 37.55,
-    "lon": 126.97
+    "lon": 126.97,
+    "countryUk": "Південна Корея",
+    "countryEn": "South Korea"
   },
   {
     "uk": "Токіо",
     "en": "Tokyo",
     "lat": 35.65,
-    "lon": 139.74
+    "lon": 139.74,
+    "countryUk": "Японія",
+    "countryEn": "Japan"
   },
   {
     "uk": "Джакарта",
     "en": "Jakarta",
     "lat": -6.17,
-    "lon": 106.8
+    "lon": 106.8,
+    "countryUk": "Індонезія",
+    "countryEn": "Indonesia"
   },
   {
     "uk": "Сінгапур",
     "en": "Singapore",
     "lat": 1.28,
-    "lon": 103.85
+    "lon": 103.85,
+    "countryUk": "Сінгапур",
+    "countryEn": "Singapore"
   },
   {
     "uk": "Маніла",
     "en": "Manila",
     "lat": 14.59,
-    "lon": 120.97
+    "lon": 120.97,
+    "countryUk": "Філіппіни",
+    "countryEn": "Philippines"
   },
   {
     "uk": "Сідней",
     "en": "Sydney",
     "lat": -33.87,
-    "lon": 151.22
+    "lon": 151.22,
+    "countryUk": "Австралія",
+    "countryEn": "Australia"
   },
   {
     "uk": "Окленд",
     "en": "Auckland",
     "lat": -36.87,
-    "lon": 174.77
+    "lon": 174.77,
+    "countryUk": "Нова Зеландія",
+    "countryEn": "New Zealand"
   }
 ]

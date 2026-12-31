@@ -56,7 +56,7 @@ export default function Atlas({base}:{base:Concept[]}){
   const [payload,setPayload]=useState<Details>(empty);
   const [loading,setLoading]=useState(true);
   const [networkError,networkFail]=useState(false),[reload,setReload]=useState(0);
-  const [tab,setTab]=useState<"voices"|"words">("voices"),[mobileList,showMobileList]=useState(false),[about,setAbout]=useState<"about"|"voice"|"mine"|null>(null),[dialogVoice,setDialogVoice]=useState<Recording|null>(null);
+  const [tab,setTab]=useState<"voices"|"words">("voices"),[mobileList,showMobileList]=useState(false),[about,setAbout]=useState<"about"|"voice"|"mine"|"catalog"|null>(null),[dialogVoice,setDialogVoice]=useState<Recording|null>(null),[catalogFilter,setCatalogFilter]=useState<"all"|"missing">("all");
   const [record,setRecord]=useState<{lang:string;text?:string}|null>(null);
   const [notice,setNotice]=useState(""),[playing,setPlaying]=useState(false),[duration,setDuration]=useState(0),[time,setTime]=useState(0),[audioError,setAudioError]=useState(false);
   const [mine,setMine]=useState(owned),[deleteBusy,isDeleting]=useState(false);
@@ -222,9 +222,9 @@ export default function Atlas({base}:{base:Concept[]}){
             }}/>
             {query?<button type="submit" aria-label={tr("Шукати","Search")}><ChevronRight size={18}/></button>:<span className="search-mark" aria-hidden="true"><AudioLines size={17}/></span>}
           </form>
-          {suggest&&<div className="suggestions" role="listbox" id="atlas-suggestions">{results.map((c,i)=><button key={c.id} id={"suggestion-"+(i+1)} role="option" aria-selected={focusIndex===i+1} onMouseDown={e=>e.preventDefault()} onClick={()=>openConcept(c)}><b>{displayWord(c)}</b><small>{c.words[ui==="uk"?"en":"uk"]}</small></button>)}{query.trim()&&!results.some(c=>labels(c).includes(matchKey(query)))&&<button className="suggest-query" role="option" aria-selected={focusIndex===0} onMouseDown={e=>e.preventDefault()} onClick={()=>search(query)}><Search size={14}/>{tr("Шукати","Search")} «{query.trim()}»</button>}</div>}
+          {suggest&&<div className="suggestions" role="listbox" id="atlas-suggestions">{results.map((c,i)=><button key={c.id} id={"suggestion-"+(i+1)} role="option" aria-selected={focusIndex===i+1} onMouseDown={e=>e.preventDefault()} onClick={()=>openConcept(c)}><b>{displayWord(c)}</b><span className="suggest-meta"><small>{c.words[ui==="uk"?"en":"uk"]}</small>{typeof c.voiceCount==="number"&&<em className={"voice-pill"+(c.voiceCount===0?" is-empty":"")}>{c.voiceCount>0?c.voiceCount:tr("без голосу","no voice")}</em>}</span></button>)}{query.trim()&&!results.some(c=>labels(c).includes(matchKey(query)))&&<button className="suggest-query" role="option" aria-selected={focusIndex===0} onMouseDown={e=>e.preventDefault()} onClick={()=>search(query)}><Search size={14}/>{tr("Шукати","Search")} «{query.trim()}»</button>}</div>}
         </div>
-        <div className="quick">{["hello","thank_you","good_morning"].map(k=><button className={active===k?"active":""} key={k} aria-pressed={active===k} onClick={()=>openConcept(concepts.get(k)!)}>{wordFor(byId.get(k)!,ui)}</button>)}</div>
+        <div className="quick">{["hello","thank_you","good_morning"].map(k=><button className={active===k?"active":""} key={k} aria-pressed={active===k} onClick={()=>openConcept(concepts.get(k)!)}>{wordFor(byId.get(k)!,ui)}</button>)}<button type="button" className="quick-all" onClick={()=>{setCatalogFilter("all");setAbout("catalog");}}>{tr("Увесь словник","All phrases")} ({catalog.length})</button></div>
         <div className="mobile-modes"><button aria-pressed={!mobileList} onClick={()=>showMobileList(false)}><Globe size={15}/>{tr("Мапа","Map")}</button><button aria-pressed={mobileList} onClick={()=>showMobileList(true)}><List size={16}/>{tr("Голоси й переклади","Voices & words")}</button></div>
       </section>
       <section className="list-pane" ref={listBox} aria-label={tr("Результати пошуку","Search results")}>
@@ -236,7 +236,7 @@ export default function Atlas({base}:{base:Concept[]}){
         </button>):<div className="empty"><Headphones size={25}/><strong>{tr("Поки немає голосів","No voices yet")}</strong><p>{tr("Станьте першим, хто озвучить цю фразу.","Be the first person to voice this phrase.")}</p><button className="text-action" onClick={()=>startRecording()}><Mic size={15}/>{tr("Додати голос","Add your voice")}</button></div>:
         <>{terms.map(t=><button key={t.lang+"-"+t.text} className="word-row" onClick={()=>{if(t.voice){playVoice(t.voice);showMobileList(false);}else startRecording(t.lang,t.text);}} aria-label={(t.voice?tr("Слухати","Listen"):tr("Озвучити","Record"))+" · "+t.text}>
           <MarkerIcon lang={t.lang}/><span className="row-text"><strong dir="auto">{t.text}</strong><small>{[langName(t.lang,ui),t.context].filter(Boolean).join(" · ")}</small></span>{t.voice?<Volume2 size={16}/>:<Mic size={15}/>}
-        </button>)}{!byId.has(active)&&<OtherTranslation key={active} ui={ui} phrase={phrase} onBrowse={()=>{searchRef.current?.focus();showSuggest(true);}}/>}</>}
+        </button>)}{!byId.has(active)&&<OtherTranslation key={active} ui={ui} phrase={phrase} onBrowse={()=>{setCatalogFilter("all");setAbout("catalog");}}/>}</>}
         </div>
         {networkError&&<button className="retry-list" onClick={()=>setReload(n=>n+1)}>{tr("Не вдалося оновити спільні записи. Повторити","Could not refresh shared recordings. Retry")}</button>}
       </section>
@@ -245,8 +245,19 @@ export default function Atlas({base}:{base:Concept[]}){
     <audio ref={audio} preload="none" onPlaying={()=>setPlaying(true)} onPause={()=>setPlaying(false)} onEnded={()=>{setPlaying(false);setTime(0);const next=queue.current.shift();if(next)playVoice(next,true);}} onLoadedMetadata={e=>{const d=e.currentTarget.duration;if(Number.isFinite(d))setDuration(d);}} onTimeUpdate={e=>{if(!e.currentTarget.ended)setTime(e.currentTarget.currentTime);}} onError={()=>{if(nowId.current){setPlaying(false);setAudioError(true);}}}/>
     {notice&&<div role="status" className="toast"><Check size={16}/>{notice}</div>}
     {record&&<RecordVoice key={active} ui={ui} concept={concept} initialLang={record.lang} initialText={record.text} onClose={()=>setRecord(null)} onSaved={saved}/>}
-    {about&&<Dialog title={about==="mine"?tr("Мої записи","My recordings"):about==="about"?tr("Про атлас","About the atlas"):tr("Про запис","Recording details")} close={()=>{if(!deleteBusy)setAbout(null);}} label={tr("Закрити","Close")}>
-      {about==="mine"?<div id="owned" className="about-content">
+    {about&&<Dialog title={about==="mine"?tr("Мої записи","My recordings"):about==="catalog"?tr("Словник фраз","Phrase dictionary"):about==="about"?tr("Про атлас","About the atlas"):tr("Про запис","Recording details")} close={()=>{if(!deleteBusy)setAbout(null);}} label={tr("Закрити","Close")}>
+      {about==="catalog"?<div className="about-content">
+        <div className="catalog-filters" role="tablist" aria-label={tr("Фільтр словника","Dictionary filter")}>
+          <button type="button" aria-pressed={catalogFilter==="all"} onClick={()=>setCatalogFilter("all")}>{tr("Усі","All")} ({catalog.length})</button>
+          <button type="button" aria-pressed={catalogFilter==="missing"} onClick={()=>setCatalogFilter("missing")}>{tr("Потрібен голос","Needs voice")} ({catalog.filter(c=>(c.voiceCount??0)===0).length})</button>
+        </div>
+        <div className="catalog-list">
+          {catalog.filter(c=>catalogFilter==="all"||(c.voiceCount??0)===0).map(c=><button key={c.id} type="button" className={"catalog-row"+(active===c.id?" active":"")} onClick={()=>{openConcept(c);setAbout(null);}}>
+            <span><strong>{displayWord(c)}</strong><small>{c.words[ui==="uk"?"en":"uk"]}</small></span>
+            <em className={"voice-pill"+((c.voiceCount??0)===0?" is-empty":"")}>{(c.voiceCount??0)>0?c.voiceCount:tr("Потрібен голос","Needs voice")}</em>
+          </button>)}
+        </div>
+      </div>:about==="mine"?<div id="owned" className="about-content">
         {Object.entries(mine).map(([id,m])=><p key={id}>{m.label} · <small>{statusLabel(m.status)}</small> <button className="text-action remove" disabled={deleteBusy} onClick={()=>remove(id)}><Trash2 size={15}/>{tr("Видалити","Delete")}</button></p>)}
         {!Object.keys(mine).length&&tr("Немає записів","No recordings")}
       </div>:about==="about"?<div className="about-content"><p>{tr("«Як кажуть?» збирає голоси людей на одній мапі. Знайдіть фразу, послухайте її в різних місцях або додайте власне звучання.","How to Say? brings people’s voices together on one map. Find a phrase, listen across places, or add your own voice.")}</p>

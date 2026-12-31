@@ -66,5 +66,27 @@ class Delivery(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         m["unpack"](archive,digest,root)
 
+    def test_alert_webhook_on_failure(self):
+        import json
+        from unittest.mock import patch, MagicMock
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            (root/".alert-webhook").write_text("https://alerts.example.test/hook")
+            captured=[]
+            def fake_urlopen(req, timeout=10):
+                captured.append((req.full_url, json.loads(req.data.decode("utf-8"))))
+                resp=MagicMock()
+                resp.__enter__.return_value=resp
+                return resp
+            run_with_alerts=m["run_with_alerts"]
+            with patch.dict(run_with_alerts.__globals__, ROOT=root, sync=lambda: (_ for _ in ()).throw(RuntimeError("boom"))), \
+                 patch.dict(m["notify_failure"].__globals__, ROOT=root), \
+                 patch("urllib.request.urlopen", side_effect=fake_urlopen):
+                with self.assertRaisesRegex(RuntimeError, "boom"):
+                    run_with_alerts()
+            self.assertEqual(len(captured), 1)
+            self.assertEqual(captured[0][0], "https://alerts.example.test/hook")
+            self.assertIn("boom", captured[0][1]["text"])
+
 if __name__=="__main__":
     unittest.main()

@@ -9,6 +9,21 @@ import Dialog from "./Dialog";
 import {MiniMap} from "./Map";
 
 const places:Place[]=placesData;
+const COUNTRY_ALIASES:Record<string,string[]>={
+  "United Kingdom":["uk","gb","britain","great britain","британія","великобританія"],
+  "United States":["usa","us","сша","сполучені штати","сполучені штати америки","united states of america"],
+  "United Arab Emirates":["uae","оае","об'єднані арабські емірати"],
+  "Czechia":["czech republic","чеська республіка"],
+  "Turkey":["türkiye","turkiye"],
+  "South Africa":["південно-африканська республіка","південно африканська республіка","south african republic","rsa"],
+  "South Korea":["republic of korea","корея","korea"]
+};
+function countryMatchesPlace(countryValue:string,place:Place){
+  const key=matchKey(countryValue);
+  if(!key)return false;
+  const accepted=[place.countryUk,place.countryEn,...(COUNTRY_ALIASES[place.countryEn]||[])].map(matchKey);
+  return accepted.includes(key);
+}
 type Clip={blob:Blob;duration:number};
 async function fileDuration(file:File) {
   const url=URL.createObjectURL(file);
@@ -29,6 +44,7 @@ export default function RecordVoice({ui,concept,initialLang,initialText,onClose,
   const [lang,setLang]=useState(initialLang),[text,setText]=useState(initialText??concept.words[initialLang]??"");
   const [languageName,setName]=useState(""),[location,setLocation]=useState(""),[lat,setLat]=useState<number|null>(null),[lon,setLon]=useState<number|null>(null);
   const [country,setCountry]=useState(""),[scope,setScope]=useState("city");
+  const [matchedPlace,setMatchedPlace]=useState<Place|null>(null),[manualPin,setManualPin]=useState(false);
   const [mapOpen,setMapOpen]=useState(false),[dialect,setDialect]=useState(""),[speaker,setSpeaker]=useState("");
   const [clip,setClip]=useState<Clip|null>(null),[preview,setPreview]=useState(""),[phase,setPhase]=useState<"idle"|"request"|"record"|"file"|"send">("idle");
   const [seconds,setSeconds]=useState(0),[consent,setConsent]=useState(false),[error,setError]=useState("");
@@ -41,8 +57,11 @@ export default function RecordVoice({ui,concept,initialLang,initialText,onClose,
   function setPlace(value:string){
     setLocation(value);const key=matchKey(value);
     const p=places.find(x=>matchKey(x.uk)===key||matchKey(x.en)===key);
+    setMatchedPlace(p??null);setManualPin(false);
     setLat(p?.lat??null);setLon(p?.lon??null);
+    if(p&&!country.trim())setCountry(ui==="uk"?p.countryUk:p.countryEn);
   }
+  const placeMismatch=Boolean(scope==="city"&&matchedPlace&&!manualPin&&country.trim()&&!countryMatchesPlace(country,matchedPlace));
   function changeLanguage(newLang:string){
     if(!text||text===concept.words[lang])setText(concept.words[newLang]||"");
     setLang(newLang);if(newLang!=="und")setName("");
@@ -95,6 +114,7 @@ export default function RecordVoice({ui,concept,initialLang,initialText,onClose,
       setError(tr("Перевірте мову та фразу. Текст не відповідає вибраному варіанту.","Check the language and phrase. The text does not match your selection."));return;
     }
     if(lat===null||lon===null){setMapOpen(true);setError(tr("Оберіть місто зі списку або позначте точку на мапі.","Choose a listed city or mark its location on the map."));return;}
+    if(placeMismatch&&matchedPlace){setMapOpen(true);setError(tr(`«${matchedPlace.uk}» — це ${matchedPlace.countryUk}. Виправте країну або позначте інше місце на мапі.`,`${matchedPlace.en} is in ${matchedPlace.countryEn}. Update the country or mark another location on the map.`));return;}
     if(!clip){setError(tr("Запишіть свій голос або виберіть аудіофайл.","Record your voice or choose an audio file."));return;}
     if(!consent)return;
     setPhase("send");setError("");
@@ -145,8 +165,9 @@ export default function RecordVoice({ui,concept,initialLang,initialText,onClose,
         <label>{tr("Місто або місцевість","City or locality")}<input list="atlas-places" value={location} onChange={e=>setPlace(e.target.value)} required maxLength={60} placeholder={tr("Наприклад, Харків","For example, Kharkiv")}/></label>
         <datalist id="atlas-places">{places.map(p=><option value={p[ui]} key={p.en}/>)}</datalist>
         <button className="text-action place-action" type="button" onClick={()=>setMapOpen(!mapOpen)}><MapPin size={14}/>{lat===null||lon===null?tr("Позначити місце на мапі","Mark a location on the map"):tr("Місце позначено","Location marked")+` (${lat.toFixed(2)}, ${lon.toFixed(2)})`}{lat!==null&&lon!==null&&<Check size={14}/>}</button>
-        {mapOpen&&<div className="map-picker"><p>{tr("Торкніться мапи або введіть приблизні координати.","Tap the map or enter approximate coordinates.")}</p><MiniMap ui={ui} lat={lat} lon={lon} onPick={(a,b)=>{setLat(a);setLon(b);}}/>
-          <div className="field-pair"><label>{tr("Широта","Latitude")}<input type="number" min="-90" max="90" step="any" value={lat??""} onChange={e=>setLat(e.target.value===""?null:Number(e.target.value))}/></label><label>{tr("Довгота","Longitude")}<input type="number" min="-180" max="180" step="any" value={lon??""} onChange={e=>setLon(e.target.value===""?null:Number(e.target.value))}/></label></div></div>}
+        {placeMismatch&&matchedPlace&&<p className="inline-error place-warning" role="status">{tr(`«${matchedPlace.uk}» — це ${matchedPlace.countryUk}. Виправте країну або позначте інше місце на мапі.`,`${matchedPlace.en} is in ${matchedPlace.countryEn}. Update the country or mark another location on the map.`)} <button type="button" className="text-action" onClick={()=>{setCountry(ui==="uk"?matchedPlace.countryUk:matchedPlace.countryEn);setError("");}}>{tr(`Встановити «${matchedPlace.countryUk}»`,`Set to ${matchedPlace.countryEn}`)}</button></p>}
+        {mapOpen&&<div className="map-picker"><p>{tr("Торкніться мапи або введіть приблизні координати.","Tap the map or enter approximate coordinates.")}</p><MiniMap ui={ui} lat={lat} lon={lon} onPick={(a,b)=>{setLat(a);setLon(b);setManualPin(true);}}/>
+          <div className="field-pair"><label>{tr("Широта","Latitude")}<input type="number" min="-90" max="90" step="any" value={lat??""} onChange={e=>{setLat(e.target.value===""?null:Number(e.target.value));setManualPin(true);}}/></label><label>{tr("Довгота","Longitude")}<input type="number" min="-180" max="180" step="any" value={lon??""} onChange={e=>{setLon(e.target.value===""?null:Number(e.target.value));setManualPin(true);}}/></label></div></div>}
         <details className="optional-fields"><summary>{tr("Ім’я та діалект","Name and dialect")} <small>{tr("за бажанням","optional")}</small></summary><div className="field-pair"><label>{tr("Ім’я або псевдонім","Name or alias")}<input maxLength={48} value={speaker} onChange={e=>setSpeaker(e.target.value)}/></label><label>{tr("Діалект","Dialect")}<input maxLength={60} value={dialect} onChange={e=>setDialect(e.target.value)}/></label></div></details>
         <div className="record-box"><div className="record-box-head"><b>{tr("Ваш запис","Your recording")}</b><span>{tr("до 10 с · 1 МБ","up to 10 s · 1 MB")}</span></div>
           {preview&&<audio controls src={preview} aria-label={tr("Прослухати свій запис","Review your recording")}/>}

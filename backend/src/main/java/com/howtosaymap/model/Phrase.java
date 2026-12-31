@@ -1,6 +1,7 @@
 package com.howtosaymap.model;
 
 import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.Transient;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 @Document(collection = "phrases")
@@ -24,6 +25,8 @@ public class Phrase {
     private String labelEn;
     private int sortOrder;
     private boolean isActive = true;
+    @Transient
+    private int voiceCount;
 
     public Phrase() {
     }
@@ -74,5 +77,13 @@ public class Phrase {
 
     public void setActive(boolean active) {
         isActive = active;
+    }
+
+    public int getVoiceCount() {
+        return voiceCount;
+    }
+
+    public void setVoiceCount(int voiceCount) {
+        this.voiceCount = voiceCount;
     }
 }

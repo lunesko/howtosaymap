@@ -29,6 +29,7 @@ public class PhraseDetails {
 
     public List<Phrase> searchable(List<Phrase> phrases) {
         Map<String,Set<String>> index = new HashMap<>();
+        Map<String,Integer> counts = new HashMap<>();
         for (var phrase : phrases) index.put(phrase.getId(),new LinkedHashSet<>(phrase.getAliases()));
         for (String collection : List.of("archive","recordings")) {
             var criteria = Criteria.where("status").is("approved").and("phraseKey").in(index.keySet());
@@ -38,11 +39,16 @@ public class PhraseDetails {
             query.fields().include("phraseKey").include("phraseText").include("language");
             for (var row : mongo.find(query,Document.class,collection)) {
                 String id = row.getString("phraseKey"), text = row.getString("phraseText");
-                if (text != null && (!community || catalog.matches(id,row.getString("language"),text)))
+                if (text != null && (!community || catalog.matches(id,row.getString("language"),text))) {
                     index.get(id).add(text);
+                    counts.merge(id, 1, Integer::sum);
+                }
             }
         }
-        phrases.forEach(p -> p.setAliases(List.copyOf(index.get(p.getId()))));
+        phrases.forEach(p -> {
+            p.setAliases(List.copyOf(index.get(p.getId())));
+            p.setVoiceCount(counts.getOrDefault(p.getId(), 0));
+        });
         return phrases;
     }
 
