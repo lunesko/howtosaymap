@@ -1,0 +1,38 @@
+import type {Voice} from "./model";
+import waves from "./waves.json";
+export type Recording=Voice & {credit?:string;changes?:string;peaks?:number[]};
+type Row={
+  id:string; phraseKey:string; phraseText:string; language:string; city:string; cityEn?:string;
+  lat:number; lng:number; scope:Voice["scope"]; speakerName?:string; dialect?:string;
+  audioUrl:string; durationMs?:number; credit?:string; source?:string;
+  changes?:string; license?:string; licenseUrl?:string;
+};
+type Translation={language:string;text:string;recordingId?:string;contextUk?:string;contextEn?:string};
+export type Details={recordings:Recording[];translations:Translation[]};
+export async function details(key:string,signal:AbortSignal):Promise<Details>{
+  const res=await fetch("/api/phrases/"+encodeURIComponent(key)+"/details",{signal,cache:"no-store"});
+  if(!res.ok)throw Error();
+  const data:{recordings:Row[];translations:Translation[]}=await res.json();
+  const recordings=data.recordings.map((r):Recording=>{
+    const wave=waves[r.id as keyof typeof waves];
+    return {
+      id:r.id,concept:r.phraseKey,lang:r.language,text:r.phraseText,
+      placeUk:r.city,placeEn:r.cityEn||r.city,lat:r.lat,lon:r.lng,scope:r.scope,
+      speaker:r.speakerName||"",dialect:r.dialect,media:r.audioUrl,
+      credit:r.credit,source:r.source,changes:r.changes,license:r.license,licenseUrl:r.licenseUrl,
+      community:!r.source,peaks:wave?.peaks||undefined,duration:r.durationMs?r.durationMs/1000:wave?.duration||0
+    };
+  });
+  return {recordings,translations:data.translations};
+}
+export type Owned=Record<string,{key:string;label:string}>;
+export function owned():Owned {
+  const result:Owned={};
+  try {
+    for(const id of Object.keys(localStorage).filter(k=>k.startsWith("atlas.own."))){
+      const entry=JSON.parse(localStorage.getItem(id)||"null");
+      if(entry?.key)result[id.slice(10)]=entry;
+    }
+  }catch{}
+  return result;
+}
