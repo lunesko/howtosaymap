@@ -38,4 +38,5 @@ if ! activate; then
   if [[ -f "$old/compose.prod.yml" ]]; then (cd "$old"; activate); fi
   exit 1
 fi
+printf '%s\n' "$1" > .deployed-sha
 ln -sfn "$PWD" "$root/current"

@@ -1,0 +1,50 @@
+import hashlib
+import io
+import runpy
+import tarfile
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+m=runpy.run_path(str(Path(__file__).resolve().parents[1]/"ops/pull-release.py"))
+sha="a"*40
+
+class Delivery(unittest.TestCase):
+    def test_main_only(self):
+        run=dict(head_sha=sha,head_branch="main",event="push",status="completed",
+                 conclusion="success",head_repository=dict(full_name="lunesko/howtosaymap"))
+        for event in ("push","workflow_dispatch"):
+            self.assertTrue(m["select_run"]([dict(run,event=event)],sha))
+        for change in (dict(head_sha="b"*40),dict(head_branch="other"),dict(event="pull_request"),
+                       dict(conclusion="failure"),dict(status="queued"),dict(head_repository=None),
+                       dict(head_repository=dict(full_name="other/howtosaymap"))):
+            self.assertIsNone(m["select_run"]([{**run,**change}],sha))
+
+    def test_delivery(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            archive=root/"artifact.zip"
+            for path in ("ops/deploy.sh","ops/../../escape","/etc/foo",".env","ops/link"):
+                stream=io.BytesIO()
+                with tarfile.open(fileobj=stream,mode="w") as tar:
+                    entry=tarfile.TarInfo(path)
+                    if path=="ops/link":
+                        entry.type=tarfile.SYMTYPE
+                        entry.linkname="/etc"
+                    entry.size=3
+                    tar.addfile(entry,io.BytesIO(b"abc"))
+                with zipfile.ZipFile(archive,"w") as z:
+                    z.writestr("release.tar",stream.getvalue())
+                digest="sha256:"+hashlib.sha256(archive.read_bytes()).hexdigest()
+                with self.assertRaises(ValueError):
+                    m["unpack"](archive,"wrong",root)
+                if path=="ops/deploy.sh":
+                    m["unpack"](archive,digest,root)
+                    self.assertEqual((root/path).read_bytes(),b"abc")
+                else:
+                    with self.assertRaises(ValueError):
+                        m["unpack"](archive,digest,root)
+
+if __name__=="__main__":
+    unittest.main()
