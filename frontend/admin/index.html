@@ -8,6 +8,12 @@ button,summary{cursor:pointer}button:hover{background:#356383}a{color:#77d6ee}la
 form,nav,.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:10px 0}label{flex:1 1 185px}
 article h3{overflow-wrap:anywhere}audio{display:block;max-width:100%;margin:12px 0}#message{color:#ffe1a6;position:sticky;top:0;background:#101822}button[data-action=approved]{background:#226951}
 [hidden]{display:none!important}
+#imports summary{font-weight:bold;color:#9cdacc}
+#imports article{background:#101822;padding:14px;margin:12px 0;overflow-wrap:anywhere}
+#imports p{margin:.6em 0}#imports h3{margin:0}
+#imports label.check{display:flex;align-items:center;margin-block:12px}
+#imports button:disabled{cursor:default;opacity:.55}
+#importProgress{color:#ffe1a6}#importStats{color:#9cdacc}
 </style>
 <a href="/">Як кажуть?</a><h1>Модерація голосів</h1>
 <form id="login"><label>Токен адміністратора<input type="password" required autocomplete="off" name="token"></label><button>Увійти</button></form>
@@ -16,6 +22,25 @@ article h3{overflow-wrap:anywhere}audio{display:block;max-width:100%;margin:12px
 <nav><select aria-label="Черга" id="filter"><option value="pending">На перевірці</option><option value="archive">Скарги на архів</option><option value="reported">Скарги</option><option value="approved">Опубліковано</option><option value="rejected">Відхилено</option></select>
 <button id="reload">Оновити</button><button id="logout">Вийти</button></nav>
 <p id="stats"></p>
+<details id="imports">
+<summary>Імпорт голосів · Wikimedia Commons і Tatoeba</summary>
+<p>Пошук додає лише кандидатів. Завантажте аудіо, прослухайте його повністю та перевірте першоджерело перед публікацією.</p>
+<form id="discovery">
+<label>Джерело<select id="provider"><option value="commons">Wikimedia Commons</option><option value="tatoeba">Tatoeba</option></select></label>
+<label>Фраза<select id="importPhrase"></select></label>
+<label>Мова<select id="importLang"></select></label>
+<button id="discover">Знайти записи</button>
+</form>
+<nav><label>Черга імпорту<select id="importState">
+<option value="pending">Кандидати</option><option value="ready">Прослухати</option>
+<option value="approved">Опубліковані</option><option value="rejected">Відхилені</option>
+</select></label>
+<button id="prepareAll">Завантажити чергу</button>
+<button id="cancelImport" hidden>Зупинити після поточного</button></nav>
+<p id="importStats"></p><p id="importProgress" role="status"></p>
+<div id="importRows"></div>
+<nav><button id="importPrev">Назад</button><span id="importPage"></span><button id="importNext">Далі</button></nav>
+</details>
 <details><summary>Словник фраз</summary>
 <select aria-label="Оберіть фразу" id="terms"></select>
 <form id="dictionary"><label>Ключ<input name="id" required pattern="[a-z0-9_\-]{1,64}"></label><label>Українською<input name="uk" maxlength="80" required></label><label>Англійською<input name="en" maxlength="80" required></label><button>Зберегти</button></form></details>

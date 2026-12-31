@@ -35,6 +35,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class AdminController {
 
     private final RecordingService recordingService;
+    private final com.howtosaymap.service.ArchiveImports imports;
     private final String adminToken;
 
     private final com.howtosaymap.service.AtlasCatalog catalog;
@@ -43,12 +44,13 @@ public class AdminController {
 
     public AdminController(
         MongoTemplate db, AudioStorageService audio, com.howtosaymap.service.AtlasCatalog catalog,
-        RecordingService recordingService,
+        RecordingService recordingService, com.howtosaymap.service.ArchiveImports imports,
         @Value("${app.admin.token}") String adminToken
     ) {
         if (adminToken == null || adminToken.trim().length() < 32)
             throw new IllegalStateException("Set a strong ADMIN_TOKEN of at least 32 characters");
         this.db = db;
+        this.imports = imports;
         this.catalog = catalog;
         this.audio = audio;
         this.recordingService = recordingService;
@@ -91,6 +93,7 @@ public class AdminController {
         counts.put("reported", db.count(Query.query(reported), Recording.class));
         if ("reported".equals(filter)) selected = reported;
         if (filter.equals("archive") && page >= 0) {
+            archive.fields().exclude("importAudio");
             archive.with(Sort.by("id")).skip(20L * page).limit(20);
             return Map.of("counts", counts, "rows", db.find(archive, org.bson.Document.class, "archive"));
         }
@@ -151,6 +154,39 @@ public class AdminController {
         db.upsert(Query.query(Criteria.where("_id").is(term.id())),
             new Update().set("labelUk",term.uk()).set("labelEn",term.en())
                 .setOnInsert("sortOrder",100).setOnInsert("isActive",true), Phrase.class);
+    }
+
+    @GetMapping("/imports")
+    public Map<String,Object> imports(@RequestHeader(value="X-Admin-Token",required=false) String token,
+            @RequestParam String status,@RequestParam(defaultValue="0") int page) {
+        verifyToken(token);
+        return imports.list(status,page);
+    }
+
+    @PutMapping("/imports/search")
+    public Map<String,Integer> search(@RequestHeader(value="X-Admin-Token",required=false) String token,
+            @RequestParam String provider,@RequestParam String key,@RequestParam String lang){
+        verifyToken(token);
+        return Map.of("added",imports.discover(provider,key,lang));
+    }
+
+    @PutMapping("/imports/{id}/prepare")
+    public void prepare(@RequestHeader(value="X-Admin-Token",required=false) String token,@PathVariable String id){
+        verifyToken(token);
+        imports.prepare(id);
+    }
+
+    @GetMapping(value="/imports/{id}/audio",produces="audio/wav")
+    public byte[] importedPreview(@RequestHeader(value="X-Admin-Token",required=false) String token,@PathVariable String id){
+        verifyToken(token);
+        return imports.audio(id,true);
+    }
+
+    @PutMapping("/imports/{id}/review")
+    public void review(@RequestHeader(value="X-Admin-Token",required=false) String token,@PathVariable String id,
+            @RequestParam String decision,@RequestParam(defaultValue="false") boolean confirmed){
+        verifyToken(token);
+        imports.review(id,decision,confirmed);
     }
 
     private void verifyToken(String provided) {

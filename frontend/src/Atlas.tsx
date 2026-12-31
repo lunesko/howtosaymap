@@ -18,7 +18,7 @@ function MarkerIcon({lang}:{lang:string}){
 }
 function Source({v,ui}:{v:Recording;ui:Ui}) {
   if(!v.source) return null;
-  return <div className="source-line"><b>{v.text} · {placeName(v,ui)}</b><span>{v.credit||v.speaker} · <a href={v.licenseUrl} rel="noreferrer" target="_blank">{v.license}</a></span>{v.changes&&<small>{v.changes}</small>}<a href={v.source} target="_blank" rel="noreferrer">{pick(ui,"Джерело запису","Recording source")} <ExternalLink size={12}/></a></div>;
+  return <div className="source-line"><b>{v.text} · {placeName(v,ui)}</b><span>{v.attributionUrl?<a href={v.attributionUrl} target="_blank" rel="noreferrer">{v.credit||v.speaker}</a>:(v.credit||v.speaker)} · <a href={v.licenseUrl} rel="noreferrer" target="_blank">{v.license}</a></span>{v.changes&&<small>{v.changes}</small>}<a href={v.source} target="_blank" rel="noreferrer">{pick(ui,"Джерело запису","Recording source")} <ExternalLink size={12}/></a></div>;
 }
 function OtherTranslation({ui,phrase,onBrowse}:{ui:Ui;phrase:string;onBrowse:()=>void}){
   const [from,setFrom]=useState<string>(ui),[to,setTo]=useState<string>(ui==="uk"?"en":"uk"),[value,setValue]=useState(""),[status,setStatus]=useState<"idle"|"busy"|"error">("idle");
