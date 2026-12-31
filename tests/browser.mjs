@@ -115,6 +115,32 @@ try {
   page.once('dialog', d=>d.accept());
   await page.click('#owned button');
   await page.locator('#owned button').waitFor({state:'detached'});
+  // AUD-005: rapid multi-voice click race test (desktop layout keeps voice list visible)
+  await page.click('.dialog-head button');
+  await page.setViewportSize({width:1440,height:900});
+  await page.locator('.quick button',{hasText:'Привіт'}).click();
+  await page.locator('.result-tabs button').first().click();
+  await page.locator('.voice-row').nth(2).waitFor();
+  const thirdVoiceText = await page.locator('.voice-row').nth(2).locator('.row-text strong').innerText();
+  await page.locator('.voice-row').nth(0).click();
+  await page.locator('.voice-row').nth(1).click();
+  await page.locator('.voice-row').nth(2).click();
+  await page.locator('.player-id strong',{hasText:thirdVoiceText}).waitFor();
+  assert.equal(await page.locator('audio').count(),1);
+  // AUD-005: deep link and browser Back/Forward history (AUD-003)
+  await page.goto('/?phrase=good_morning');
+  await page.locator('.quick .active',{hasText:'Доброго ранку'}).waitFor();
+  await page.locator('.quick button',{hasText:'Привіт'}).click();
+  await page.locator('.quick .active',{hasText:'Привіт'}).waitFor();
+  await page.goBack();
+  await page.locator('.quick .active',{hasText:'Доброго ранку'}).waitFor();
+  // AUD-005: transient network error shows retry button and recovers cleanly
+  await page.route('**/api/phrases/water/details', route=>route.abort(), {times:1});
+  await page.click('.quick-all');
+  await page.locator('.catalog-row',{hasText:'Вода'}).click();
+  await page.locator('.retry-list').waitFor();
+  await page.click('.retry-list');
+  await page.locator('.retry-list').waitFor({state:'detached'});
   assert.deepEqual(errors,[]);
   console.log('Mobile Chromium microphone, moderation, playback and deletion passed');
 } finally {

@@ -125,14 +125,29 @@ export default function Atlas({base}:{base:Concept[]}){
   const stop=useCallback(()=>{queue.current=[];playVersion.current++;audio.current?.pause();nowId.current="";setPlaying(false);setAudioError(false);setTime(0);setDuration(0);},[]);
   useEffect(()=>{if(!selected||nowId.current&&nowId.current!==selected.id)stop();},[selected?.id,stop]);
   function changeLang(l:Ui){setUi(l);try{localStorage.setItem("howtosay.ui",l);}catch{}}
-  function openConcept(c:Concept){
+  function openConcept(c:Concept,push=true){
+    const changed=active!==c.id;
     stop();setActive(c.id);setRaw(displayWord(c));setQuery("");showSuggest(false);setFocusIndex(0);searchRef.current?.blur();listBox.current?.scrollTo(0,0);
-    if(active===c.id&&!loading&&!voices.length){setTab("words");showMobileList(true);return;}
-    if(active!==c.id){setPayload(empty);setLoading(true);networkFail(false);setSelectedId("");}
+    if(!changed&&!loading&&!voices.length){setTab("words");showMobileList(true);return;}
+    if(changed){setPayload(empty);setLoading(true);networkFail(false);setSelectedId("");}
     const known=concepts.has(c.id);
     setTab(known?"voices":"words");showMobileList(!known);
-    history.replaceState(null,"",known?"?phrase="+encodeURIComponent(c.id):location.pathname);
+    const nextUrl=known?"?phrase="+encodeURIComponent(c.id):location.pathname;
+    if(push&&changed)history.pushState({phrase:c.id},"",nextUrl);
+    else history.replaceState({phrase:c.id},"",nextUrl);
   }
+  useEffect(()=>{
+    const onPop=()=>{
+      const sp=new URLSearchParams(location.search);
+      const id=sp.get("phrase")||"hello";
+      const target=concepts.get(id)||concepts.get("hello");
+      if(target)openConcept(target,false);
+      const v=sp.get("voice");
+      if(v)setSelectedId(v);
+    };
+    window.addEventListener("popstate",onPop);
+    return()=>window.removeEventListener("popstate",onPop);
+  },[concepts,active]);
   function search(value:string){
     const s=value.trim();if(!s)return;
     const q=matchKey(s);if(!q)return;

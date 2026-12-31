@@ -45,10 +45,14 @@ const cap=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v));
 type Point={x:number;y:number;voices:Voice[]};
 export default function WorldMap({voices,selected,ui,onVoice,player}:{voices:Voice[];selected?:Voice;ui:Ui;onVoice:(v:Voice)=>void;player:React.ReactNode}) {
   const box=useRef<HTMLDivElement>(null);
+  const dragRef=useRef<HTMLDivElement>(null);
   const {world,error,retry}=useWorld();
   const [size,resize]=useState({w:950,h:640}),[view,setView]=useState(initial);
   const [expanded,expand]=useState<Point|null>(null);
   const drag=useRef<{x:number;y:number;lon:number;lat:number}|null>(null);
+  const pointers=useRef<Map<number,{x:number;y:number}>>(new Map());
+  const pinch=useRef<{dist:number;z:number}|null>(null);
+  const latestView=useRef(view);latestView.current=view;
   useLayoutEffect(()=>{if(!box.current)return;
     const ro=new ResizeObserver(([r])=>resize({w:r.contentRect.width,h:r.contentRect.height}));
     ro.observe(box.current);return()=>ro.disconnect();},[]);
@@ -59,6 +63,29 @@ export default function WorldMap({voices,selected,ui,onVoice,player}:{voices:Voi
   const contentH=Math.max(120,h-bottom-38);
   const scale=Math.max(.72,Math.min(w/(compact?302:342),contentH/(compact?133:140)))*view.z;
   const cx=w*.5,cy=40+contentH*.48;
+  const viewGeom=useRef({cx,cy,scale});viewGeom.current={cx,cy,scale};
+  useEffect(()=>{
+    const el=dragRef.current;if(!el)return;
+    const onWheel=(e:WheelEvent)=>{
+      e.preventDefault();
+      expand(null);
+      const rect=el.getBoundingClientRect();
+      const {cx:curCx,cy:curCy,scale:curScale}=viewGeom.current;
+      const dx=e.clientX-rect.left-curCx;
+      const dy=e.clientY-rect.top-curCy;
+      const factor=e.deltaY<0?1.25:1/1.25;
+      setView(s=>{
+        const nextZ=cap(s.z*factor,1,12);
+        const applied=nextZ/s.z;
+        const nextScale=curScale*applied;
+        const lonAt=s.lon+dx/curScale;
+        const latAt=s.lat-dy/curScale;
+        return {lon:cap(lonAt-dx/nextScale,-180,180),lat:cap(latAt+dy/nextScale,-64,79),z:nextZ};
+      });
+    };
+    el.addEventListener("wheel",onWheel,{passive:false});
+    return()=>el.removeEventListener("wheel",onWheel);
+  },[]);
   const project=(lon:number,lat:number)=>({x:cx+(lon-view.lon)*scale,y:cy+(view.lat-lat)*scale});
   const groups=useMemo(()=>{
     const out:Point[]=[];
@@ -74,10 +101,20 @@ export default function WorldMap({voices,selected,ui,onVoice,player}:{voices:Voi
   const zoom=(k:number)=>{expand(null);setView(s=>({...s,z:cap(s.z*k,1,12)}));};
   const reset=()=>{expand(null);setView(initial);};
   const cls="world-land";
+  const endPointer=(id:number)=>{
+    pointers.current.delete(id);
+    pinch.current=null;
+    if(pointers.current.size===1){
+      const rem=Array.from(pointers.current.values())[0];
+      drag.current={x:rem.x,y:rem.y,lon:latestView.current.lon,lat:latestView.current.lat};
+    }else{
+      drag.current=null;
+    }
+  };
   return <section className="map-pane" ref={box} aria-label={pick(ui,"Мапа голосів","Voice map")}>
-    <div className="map-drag" onPointerDown={e=>{if(e.button!==0)return;e.currentTarget.setPointerCapture(e.pointerId);expand(null);drag.current={x:e.clientX,y:e.clientY,lon:view.lon,lat:view.lat};}}
-      onPointerMove={e=>{const d=drag.current;if(d)setView(s=>({...s,lon:cap(d.lon-(e.clientX-d.x)/scale,-180,180),lat:cap(d.lat+(e.clientY-d.y)/scale,-64,79)}));}}
-      onPointerUp={()=>{drag.current=null;}} onPointerCancel={()=>{drag.current=null;}}
+    <div ref={dragRef} className="map-drag" onPointerDown={e=>{if(e.pointerType==="mouse"&&e.button!==0)return;e.currentTarget.setPointerCapture(e.pointerId);expand(null);pointers.current.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.current.size===2){const [a,b]=Array.from(pointers.current.values());pinch.current={dist:Math.hypot(a.x-b.x,a.y-b.y),z:latestView.current.z};drag.current=null;}else{drag.current={x:e.clientX,y:e.clientY,lon:latestView.current.lon,lat:latestView.current.lat};}}}
+      onPointerMove={e=>{if(!pointers.current.has(e.pointerId))return;pointers.current.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.current.size===2&&pinch.current&&pinch.current.dist>0){const [a,b]=Array.from(pointers.current.values());const dist=Math.hypot(a.x-b.x,a.y-b.y);setView(s=>({...s,z:cap(pinch.current!.z*(dist/pinch.current!.dist),1,12)}));return;}const d=drag.current;if(d)setView(s=>({...s,lon:cap(d.lon-(e.clientX-d.x)/scale,-180,180),lat:cap(d.lat+(e.clientY-d.y)/scale,-64,79)}));}}
+      onPointerUp={e=>endPointer(e.pointerId)} onPointerCancel={e=>endPointer(e.pointerId)}
       onDoubleClick={e=>{const r=e.currentTarget.getBoundingClientRect();setView(s=>({lon:cap(s.lon+(e.clientX-r.left-cx)/scale,-180,180),lat:cap(s.lat-(e.clientY-r.top-cy)/scale,-70,80),z:cap(s.z*1.8,1,12)}));}}>
       <svg viewBox={"0 0 "+w+" "+h} className="world-graphic" aria-hidden="true">
         <g transform={"translate("+cx+" "+cy+") scale("+scale+") translate("+(-180-view.lon)+" "+(-90+view.lat)+")"}>
