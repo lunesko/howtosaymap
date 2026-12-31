@@ -39,13 +39,20 @@ PY
   sed 's/^www\.howtosaymaps/http:\/\/www.howtosaymaps/;s/^howtosaymaps/http:\/\/howtosaymaps/' ops/Caddyfile > "$edge/Caddyfile"
   printf '\nhttp://tomatnasprava.com.ua {\n respond "shop-ok"\n}\n' >> "$edge/Caddyfile"
   for n in 1 2; do
-    proxy=$(docker run --rm -d --network howtosaymaps-edge -p 127.0.0.1:18080:80 \
+    proxy=$(docker run -d --network howtosaymaps-edge -p 127.0.0.1:18080:80 \
       -v "$edge/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2.10.2-alpine)
-    curl -fsS --retry 6 --retry-connrefused -H 'Host: howtosaymaps.com' \
-      http://127.0.0.1:18080/api/phrases/hello/details | grep hasAudio >/dev/null
+    # Docker publishes the port before Caddy starts accepting connections.
+    if ! curl -fsS --max-time 4 --retry 12 --retry-delay 1 --retry-all-errors \
+      -H 'Host: howtosaymaps.com' http://127.0.0.1:18080/api/phrases/hello/details \
+      -o "$edge/response.json"; then
+      docker logs "$proxy" || true
+      exit 1
+    fi
+    grep -q hasAudio "$edge/response.json"
     curl -fsS -H 'Host: tomatnasprava.com.ua' http://127.0.0.1:18080/ | grep -q shop-ok
     test "$(curl -sS -o /dev/null -w '%{redirect_url}' -H 'Host: www.howtosaymaps.com' \
       'http://127.0.0.1:18080/?phrase=hello')" = 'https://howtosaymaps.com/?phrase=hello'
     docker rm -f "$proxy"
+    echo "Verified atlas, shop fixture and www redirect on Caddy instance $n"
   done
 )
