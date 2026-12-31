@@ -131,7 +131,21 @@ moderate('rejected')
 assert not any(v['id']==row['id'] for v in details('hello')['recordings'])
 call(audio, expected=404)
 call(item, 'DELETE', headers={'X-Owner-Key':str(uuid.uuid4())}, expected=404)
+# Exercise a temporary storage error on the disposable CI volume only.
+if os.getenv('CHECK_BACKUP') == '1':
+    def storage(script):
+        return subprocess.run(['docker','compose','exec','-T','backend','sh','-ec',
+            'cd /app/uploads/incoming; '+script,'test',audio.split('/')[-1]], check=True)
+    storage('mv "$1" original.wav; mkdir "$1"; mv original.wav "$1/voice.wav"')
 call(item, 'DELETE', headers={'X-Owner-Key':key})
+if os.getenv('CHECK_BACKUP') == '1':
+    call(audio,expected=404)
+    call('recordings/mine',headers={'X-Owner-Key':key},expected=404)
+    call('admin/'+item,'PATCH',json.dumps({'status':'approved'}).encode(),
+         {**admin,'Content-Type':'application/json'},expected=404)
+    storage('mv "$1/voice.wav" original.wav; rmdir "$1"; mv original.wav "$1"')
+    storage('for n in $(seq 1 75); do test -e "$1" || exit 0; sleep 1; done; exit 1')
+    print('Deferred audio deletion passed')
 call('admin/'+item+'/audio', headers=admin, expected=404)
 call('recordings/mine', headers={'X-Owner-Key':key},expected=404)
 print('Moderation, retry, report, playback and deletion passed')

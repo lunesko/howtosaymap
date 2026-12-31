@@ -121,12 +121,17 @@ bash ops/enable-cd.sh --rotate. Не потрібні змінні Actions, SSH-
 Сервер перевіряє публічну main через git кожні три хвилини. Для нового SHA
 вибирає успішний запуск цього репозиторію, перевіряє digest артефакту і повторно
 звіряє main. Після локальної перевірки релізу записує .deployed-sha та перевіряє HTTPS.
+Лише після успішної зовнішньої перевірки з’являється .verified-sha.
+Якщо перевірка не вдалася, таймер повторює її без повторного розгортання.
+Після оновлення ops/pull-release.py повторіть bash ops/enable-cd.sh у каталозі
+/opt/howtosaymaps на VPS. Наявний токен зберігається.
 Статус Actions означає готовність збірки. Факт розгортання перевіряйте на сервері:
 
 ```bash
 systemctl list-timers howtosaymaps-cd.timer
 journalctl -u howtosaymaps-cd.service -n 25 --no-pager
 cat /root/howtosaymaps/current/.deployed-sha
+cat /root/howtosaymaps/current/.verified-sha
 bash /root/howtosaymaps/current/ops/health.sh https://howtosaymaps.com
 ```
 
