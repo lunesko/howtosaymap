@@ -143,6 +143,7 @@ bash /root/howtosaymaps/current/ops/health.sh https://howtosaymaps.com
 
 ### Щоденне обслуговування, моніторинг та сповіщення
 
+- `bash ops/enable-ops.sh` — встановлює та вмикає systemd-таймери `howtosaymaps-maintenance.timer` (щодня о 03:15 UTC) і `howtosaymaps-monitor.timer` (кожні 10 хвилин) та одразу перевіряє моніторинг.
 - `bash ops/maintenance.sh` — створює узгоджену копію (`ops/backup.sh`), одразу перевіряє її в ізольованій MongoDB (`ops/restore-check.sh`), за наявності `~/howtosaymaps/.offsite-backup-cmd` (або `OFFSITE_BACKUP_CMD`) передає архів у зовнішнє сховище, залишає останні `KEEP_BACKUPS=14` копій і `KEEP_RELEASES=3` релізів (завжди зберігаючи `current`) та очищає старі Docker-образи (> 7 днів).
 - `bash ops/monitor.sh https://howtosaymaps.com` — перевіряє `ops/health.sh` і строк дії TLS-сертифіката (мінімум `MIN_TLS_DAYS=14` днів).
 - Щоб отримувати сповіщення про збої `pull-release.py` або `monitor.sh`, запишіть URL вебхука в `~/howtosaymaps/.alert-webhook` (права `0600`) або змінну `ALERT_WEBHOOK_URL`.

@@ -88,5 +88,33 @@ class Delivery(unittest.TestCase):
             self.assertEqual(captured[0][0], "https://alerts.example.test/hook")
             self.assertIn("boom", captured[0][1]["text"])
 
+    def test_atlas_catalog_and_licenses(self):
+        import json
+        repo = Path(__file__).resolve().parents[1]
+        atlas = json.loads((repo / "backend/src/main/resources/atlas.json").read_text(encoding="utf-8"))
+        phrase_ids = set()
+        for phrase in atlas["phrases"]:
+            self.assertTrue(phrase.get("id"))
+            self.assertTrue(phrase.get("labelUk"))
+            self.assertTrue(phrase.get("labelEn"))
+            phrase_ids.add(phrase["id"])
+        for ctx_key, ctx_val in atlas.get("contexts", {}).items():
+            self.assertIn(ctx_key.split(":")[0], phrase_ids, ctx_key)
+            self.assertTrue(ctx_val.get("uk") and ctx_val.get("en"), ctx_key)
+        allowed_licenses = {"CC0 1.0", "Public domain", "CC BY 3.0 US", "CC BY 4.0", "CC BY-SA 3.0", "CC BY-SA 4.0"}
+        for voice in atlas["voices"]:
+            self.assertIn(voice.get("phraseKey"), phrase_ids, voice.get("id"))
+            self.assertTrue(voice.get("source"), voice.get("id"))
+            self.assertTrue(voice.get("licenseUrl"), voice.get("id"))
+            self.assertTrue(voice.get("speakerName") or voice.get("credit"), voice.get("id"))
+            self.assertIn(voice.get("license"), allowed_licenses, voice.get("id"))
+        places = json.loads((repo / "frontend/src/places.json").read_text(encoding="utf-8"))
+        self.assertGreaterEqual(len(places), 48)
+        for place in places:
+            for field in ("uk", "en", "countryUk", "countryEn"):
+                self.assertTrue(place.get(field), place)
+            self.assertTrue(-90 <= place["lat"] <= 90, place)
+            self.assertTrue(-180 <= place["lon"] <= 180, place)
+
 if __name__=="__main__":
     unittest.main()

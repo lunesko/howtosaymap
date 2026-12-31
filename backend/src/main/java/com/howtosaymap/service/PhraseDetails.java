@@ -83,13 +83,7 @@ public class PhraseDetails {
     private void add(Map<String,Translation> terms, String key, String lang, String text, String id) {
         String variant = lang + ":" + text.trim().toLowerCase(Locale.ROOT);
         if (terms.containsKey(variant) && terms.get(variant).hasAudio()) return;
-        String[] context = switch (key + ":" + variant) {
-            case "hello:fr:salut" -> new String[]{"неформально","informal"};
-            case "hello:fr:bonjour" -> new String[]{"нейтрально","neutral"};
-            case "hello:pt:olá" -> new String[]{"Португалія · PT","Portugal · PT"};
-            case "hello:pt:oi" -> new String[]{"Бразилія · BR","Brazil · BR"};
-            default -> new String[]{"",""};
-        };
-        terms.put(variant,new Translation(lang,text,id != null,id,context[0],context[1]));
+        var ctx = catalog.context(key, lang, text);
+        terms.put(variant,new Translation(lang,text,id != null,id,ctx.uk(),ctx.en()));
     }
 }

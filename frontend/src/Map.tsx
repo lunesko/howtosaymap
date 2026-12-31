@@ -98,7 +98,7 @@ export default function WorldMap({voices,selected,ui,onVoice,player}:{voices:Voi
         <span className="pin-body">{g.voices.length>1?<b>{g.voices.length}</b>:<svg viewBox="0 0 14 14"><path d="M2 5v4m3-7v10m3-8v6m3-5v4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"/></svg>}</span>
         {sel&&!expanded&&<span className={"pin-label "+(g.x>w-125?"pin-label-left":"")}>{placeName(v,ui)}</span>}
       </button>;})}</div>
-    {expanded&&<div className="cluster-pop" style={{left:cap(expanded.x,96,w-96),top:cap(expanded.y+18,55,Math.max(65,h-222))}}>
+    {expanded&&<div className="cluster-pop" onKeyDown={e=>{if(e.key==="Escape")expand(null);}} style={{left:cap(expanded.x,96,w-96),top:cap(expanded.y+18,55,Math.max(65,h-222))}}>
       <div><strong>{pick(ui,"Записи поруч","Nearby voices")}</strong><button type="button" aria-label={pick(ui,"Закрити","Close")} onClick={()=>expand(null)}>×</button></div>
       {expanded.voices.map(v=><button key={v.id} onClick={()=>{expand(null);onVoice(v);}}><b>{v.text}</b><small>{placeName(v,ui)}</small></button>)}
     </div>}

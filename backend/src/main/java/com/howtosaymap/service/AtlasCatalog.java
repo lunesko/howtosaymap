@@ -12,8 +12,9 @@ import org.springframework.web.server.ResponseStatusException;
 public class AtlasCatalog {
     public record Term(String id, String labelUk, String labelEn, int sortOrder,
                        Map<String,String> words, List<String> aliases) {}
+    public record Context(String uk, String en) {}
     public record Place(String uk, String en, double lat, double lon) {}
-    private record Data(List<Term> phrases, List<Map<String,Object>> voices, List<Place> places) {}
+    private record Data(List<Term> phrases, Map<String,Context> contexts, List<Map<String,Object>> voices, List<Place> places) {}
     private final Data data;
 
     public AtlasCatalog(ObjectMapper mapper) throws IOException {
@@ -23,6 +24,12 @@ public class AtlasCatalog {
     }
     public List<Term> terms() { return data.phrases(); }
     public List<Map<String,Object>> voices() { return data.voices(); }
+
+    public Context context(String phraseKey, String language, String text) {
+        if (data.contexts() == null) return new Context("", "");
+        String key = phraseKey + ":" + language + ":" + text.trim().toLowerCase(Locale.ROOT);
+        return data.contexts().getOrDefault(key, new Context("", ""));
+    }
 
     public Place place(String text) {
         String name = text.trim();

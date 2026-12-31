@@ -1,4 +1,10 @@
 {
+  "contexts": {
+    "hello:fr:salut": { "uk": "неформально", "en": "informal" },
+    "hello:fr:bonjour": { "uk": "нейтрально", "en": "neutral" },
+    "hello:pt:olá": { "uk": "Португалія · PT", "en": "Portugal · PT" },
+    "hello:pt:oi": { "uk": "Бразилія · BR", "en": "Brazil · BR" }
+  },
   "phrases": [
     {
       "id": "hello",

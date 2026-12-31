@@ -37,6 +37,9 @@ try {
   for(const label of ['Привіт','Доброго ранку']){
     await page.locator('.suggestions button',{hasText:label}).first().waitFor();
   }
+  await page.press('.search input','ArrowDown');
+  await page.press('.search input','Enter');
+  await page.locator('.quick .active').waitFor();
   await page.fill('.search input','Grüezi');
   await page.press('.search input','Enter');
   await page.locator('.quick .active',{hasText:'Привіт'}).waitFor();
@@ -53,11 +56,13 @@ try {
     await page.press('.search input','Enter');
     await page.locator('.quick .active',{hasText:expected}).waitFor();
   }
-  // Stage 5: dictionary catalog modal and missing-voice filter
+  // Stage 5: dictionary catalog modal, missing-voice filter, and Escape focus return
   await page.click('.quick-all');
   await page.locator('.catalog-filters button',{hasText:'Потрібен голос'}).click();
   await page.locator('.catalog-row',{hasText:'Вода'}).waitFor();
-  await page.click('.dialog-head button');
+  await page.keyboard.press('Escape');
+  await page.locator('.dialog').waitFor({state:'detached'});
+  assert.equal(await page.evaluate(()=>document.activeElement?.classList.contains('quick-all')),true);
   await page.click('.main-add');
   await page.fill('.record-form input','Привіт із Харкова');
   // QA-08: city/country mismatch warning and one-click fix

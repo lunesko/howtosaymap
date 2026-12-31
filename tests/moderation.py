@@ -119,6 +119,9 @@ assert row['id'] in [r['id'] for r in json.loads(call('recordings?phraseKey=hell
 call(item+'/report','POST', b'')
 assert json.loads(call('admin/recordings?filter=reported',headers=admin))['counts']['reported'] >= 1
 if os.getenv('CHECK_BACKUP') == '1':
+    pending_owner = str(uuid.uuid4())
+    pending_row = upload(clip, owner=pending_owner, text='Вітаю')
+    assert pending_row['status'] == 'pending'
     with tempfile.TemporaryDirectory() as parent:
         dest = parent + '/backup'
         subprocess.run(['bash', 'ops/backup.sh', dest], check=True)
@@ -131,6 +134,7 @@ if os.getenv('CHECK_BACKUP') == '1':
                 time.sleep(2)
         else:
             raise RuntimeError('Recording unavailable after restart')
+    call('recordings/' + pending_row['id'], 'DELETE', headers={'X-Owner-Key': pending_owner})
 moderate('rejected')
 assert not any(v['id']==row['id'] for v in details('hello')['recordings'])
 assert {p['id']:p['voiceCount'] for p in json.loads(call('phrases'))}['hello'] == initial_hello_count
