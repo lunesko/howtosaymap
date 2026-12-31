@@ -130,7 +130,7 @@ public class RecordingService {
     }
 
     public RecordingResponse modify(String id, Update changes) {
-        var updated = db.findAndModify(Query.query(Criteria.where("_id").is(id)), changes,
+        var updated = db.findAndModify(Query.query(Criteria.where("_id").is(id).and("cleanupKey").exists(false)), changes,
             FindAndModifyOptions.options().returnNew(true), Recording.class);
         if (updated == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         return RecordingResponse.from(updated);
@@ -150,12 +150,48 @@ public class RecordingService {
     public void remove(String id, String ownerKey) {
         var criteria = Criteria.where("_id").is(id);
         if (ownerKey != null) criteria.and("ownerHash").is(hash(ownerKey));
-        var removed = db.findAndRemove(Query.query(criteria), Recording.class);
-        if (removed == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        audioStorageService.delete(removed.getAudioKey());
+        // One atomic transition revokes playback and queues durable, idempotent cleanup.
+        criteria.and("audioKey").ne(null);
+        var before = db.findAndModify(Query.query(criteria), new Update()
+            .rename("audioKey", "cleanupKey").set("reported", false)
+            .set("status", RecordingStatus.rejected), Recording.class);
+        if (before == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        finishDeletion(before.getAudioKey());
+    }
+
+    private void finishDeletion(String key) {
+        try {
+            audioStorageService.delete(key);
+            db.remove(Query.query(Criteria.where("cleanupKey").is(key)), Recording.class);
+        } catch (RuntimeException ex) {
+            org.slf4j.LoggerFactory.getLogger(RecordingService.class)
+                .warn("Deferred audio cleanup will be retried: {}", ex.getClass().getSimpleName());
+        }
+    }
+
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 60000)
+    public void retryDeletion() {
+        var query = Query.query(Criteria.where("cleanupKey").ne(null));
+        query.fields().include("cleanupKey");
+        for (var job : db.find(query, org.bson.Document.class, "recordings")) {
+            finishDeletion(job.getString("cleanupKey"));
+        }
+    }
+
+    public RecordingResponse recover(String key) {
+        return recordingRepository.findByOwnerHash(hash(key))
+            .filter(r -> r.getAudioKey() != null)
+            .map(RecordingResponse::from)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 
     public void report(String id) {
+        if (id.startsWith("atlas-")) {
+            var archive = Query.query(Criteria.where("id").is(id).and("status").is("approved"));
+            if (db.updateFirst(archive, new Update().set("reported", true), "archive").getMatchedCount() == 0)
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+            return;
+        }
         var query = Query.query(Criteria.where("_id").is(id).and("status").is(RecordingStatus.approved));
         if (db.updateFirst(query, new Update().set("reported", true), Recording.class).getMatchedCount() == 0) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);

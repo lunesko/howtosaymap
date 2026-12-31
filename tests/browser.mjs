@@ -32,6 +32,14 @@ try {
   await page.locator('h1',{hasText:'Hear how'}).waitFor();
   await checkMap();
   await page.locator('.lang-switch button',{hasText:'UA'}).click();
+  await page.fill('.search input','Bonjour');
+  await page.press('.search input','Enter');
+  for(const label of ['Привіт','Доброго ранку']){
+    await page.locator('.suggestions button',{hasText:label}).first().waitFor();
+  }
+  await page.fill('.search input','Grüezi');
+  await page.press('.search input','Enter');
+  await page.locator('.quick .active',{hasText:'Привіт'}).waitFor();
   await page.locator('.result-tabs button').last().click();
   await page.locator('.word-row',{hasText:'Salut'}).click();
   assert.equal(await page.inputValue('.record-form input'),'Salut');
@@ -55,8 +63,16 @@ try {
   await page.click('.recording');
   await page.locator('.record-form audio').waitFor();
   await page.check('.consent input');
+  // Lose the POST response after the server commits the recording.
+  await page.route('**/api/recordings',async route=>{
+    const res=await route.fetch();
+    assert.equal(res.status(),201);
+    await route.abort();
+  },{times:1});
   await page.click('.form-submit');
-  await page.locator('.toast',{hasText:'модерацію'}).waitFor();
+  await page.getByText(/Не вдалося зберегти/).waitFor();
+  await page.reload();
+  await page.locator('#mine').waitFor();
   const admin = await context.newPage();
   await admin.goto('/admin/');
   await admin.fill('input[name=token]',process.env.ADMIN_TOKEN);
@@ -70,6 +86,10 @@ try {
   await page.locator('.voice-row',{hasText:'Харків'}).click();
   await page.locator('.player-id strong',{hasText:'Привіт із Харкова'}).waitFor();
   await page.waitForFunction(()=>[...document.querySelectorAll('audio')].some(a=>a.ended&&a.currentTime>0));
+  await page.click('.player-info');
+  await page.getByText('Поскаржитися на запис').click();
+  await page.getByText('Скаргу передано модератору.').waitFor();
+  await page.click('.dialog-head button');
   await page.click('#mine');
   page.once('dialog', d=>d.accept());
   await page.click('#owned button');

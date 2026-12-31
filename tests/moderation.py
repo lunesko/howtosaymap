@@ -70,6 +70,16 @@ def details(key):
     return json.loads(call('phrases/'+key+'/details'))
 
 hello = details('hello')
+index = {p['id']:p['aliases'] for p in phrases}
+for voice in json.load(open('backend/src/main/resources/atlas.json'))['voices']:
+    if voice['status']=='approved':
+        assert voice['phraseText'] in index[voice['phraseKey']]
+archive_id=hello['recordings'][0]['id']
+call('recordings/'+archive_id+'/report','POST',b'')
+archive_queue='admin/recordings?filter=archive'
+assert archive_id in [r['id'] for r in json.loads(call(archive_queue,headers=admin))['rows']]
+call('admin/recordings/archive/'+archive_id+'/report','DELETE',headers=admin)
+assert not json.loads(call(archive_queue,headers=admin))['counts']['archive']
 variants = {t['text']:t for t in hello['translations']}
 assert variants['Bonjour']['hasAudio'] and not variants['Salut']['hasAudio']
 assert variants['Oi']['contextUk'] != variants['Olá']['contextUk']
@@ -88,6 +98,8 @@ assert row['city'] == 'Харків' and row['scope']=='city'
 assert not any(v['id']==row['id'] for v in details('hello')['recordings'])
 assert row['status'] == 'pending' and row['durationMs'] == 1000
 assert upload(clip)['id'] == row['id']
+assert json.loads(call('recordings/mine', headers={'X-Owner-Key':key}))['id']==row['id']
+call('recordings/mine', headers={'X-Owner-Key':str(uuid.uuid4())},expected=404)
 audio = row['audioUrl'].removeprefix('/api/')
 item = 'recordings/' + row['id']
 call(audio, expected=404)
@@ -121,4 +133,5 @@ call(audio, expected=404)
 call(item, 'DELETE', headers={'X-Owner-Key':str(uuid.uuid4())}, expected=404)
 call(item, 'DELETE', headers={'X-Owner-Key':key})
 call('admin/'+item+'/audio', headers=admin, expected=404)
+call('recordings/mine', headers={'X-Owner-Key':key},expected=404)
 print('Moderation, retry, report, playback and deletion passed')

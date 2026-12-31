@@ -30,6 +30,6 @@ public class PhraseController {
 
     @GetMapping
     public List<Phrase> listActivePhrases() {
-        return phraseRepository.findByIsActiveTrueOrderBySortOrderAsc();
+        return details.searchable(phraseRepository.findByIsActiveTrueOrderBySortOrderAsc());
     }
 }

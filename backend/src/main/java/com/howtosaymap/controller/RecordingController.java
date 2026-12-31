@@ -38,6 +38,11 @@ public class RecordingController {
         recordingService.report(id);
     }
 
+    @GetMapping("/mine")
+    public RecordingResponse recover(@org.springframework.web.bind.annotation.RequestHeader("X-Owner-Key") String key) {
+        return recordingService.recover(key);
+    }
+
     @GetMapping
     public List<RecordingResponse> getApprovedRecordings(
         @RequestParam String phraseKey,

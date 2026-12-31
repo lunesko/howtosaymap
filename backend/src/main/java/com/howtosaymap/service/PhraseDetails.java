@@ -27,12 +27,32 @@ public class PhraseDetails {
                               String contextUk, String contextEn) {}
     public record Details(Phrase phrase, List<Map<String,Object>> recordings, Collection<Translation> translations) {}
 
+    public List<Phrase> searchable(List<Phrase> phrases) {
+        Map<String,Set<String>> index = new HashMap<>();
+        for (var phrase : phrases) index.put(phrase.getId(),new LinkedHashSet<>(phrase.getAliases()));
+        for (String collection : List.of("archive","recordings")) {
+            var criteria = Criteria.where("status").is("approved").and("phraseKey").in(index.keySet());
+            boolean community = collection.equals("recordings");
+            if (community) criteria.and("audioKey").ne(null);
+            var query = Query.query(criteria);
+            query.fields().include("phraseKey").include("phraseText").include("language");
+            for (var row : mongo.find(query,Document.class,collection)) {
+                String id = row.getString("phraseKey"), text = row.getString("phraseText");
+                if (text != null && (!community || catalog.matches(id,row.getString("language"),text)))
+                    index.get(id).add(text);
+            }
+        }
+        phrases.forEach(p -> p.setAliases(List.copyOf(index.get(p.getId()))));
+        return phrases;
+    }
+
     public Details get(Phrase phrase) {
         String key = phrase.getId();
         List<Map<String,Object>> rows = new ArrayList<>();
         var query = Query.query(Criteria.where("phraseKey").is(key).and("status").is("approved"));
         for (Document doc : mongo.find(query,Document.class,"archive")) {
             doc.remove("_id");
+            doc.remove("reported");
             rows.add(doc);
         }
         for (var voice : recordings.getApprovedRecordings(key,null)) {

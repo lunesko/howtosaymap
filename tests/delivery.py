@@ -11,6 +11,26 @@ m=runpy.run_path(str(Path(__file__).resolve().parents[1]/"ops/pull-release.py"))
 sha="a"*40
 
 class Delivery(unittest.TestCase):
+    def test_retry_public_without_redeploy(self):
+        from unittest.mock import patch
+        import subprocess
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            current=root/"current"
+            current.mkdir()
+            for f in [root/".env",current/"compose.prod.yml",current/".deployed-sha"]:
+                f.write_text(sha)
+            sync=m["sync"]
+            with patch.dict(sync.__globals__,ROOT=root,head=lambda:sha), patch("subprocess.run") as run:
+                run.side_effect=[subprocess.CalledProcessError(1,"health"),None]
+                with self.assertRaises(subprocess.CalledProcessError):
+                    sync()
+                self.assertFalse((current/".verified-sha").exists())
+                sync()
+                sync()
+                self.assertEqual((current/".verified-sha").read_text(),sha)
+                self.assertEqual(run.call_count,2)
+
     def test_main_only(self):
         run=dict(head_sha=sha,head_branch="main",event="push",status="completed",
                  conclusion="success",head_repository=dict(full_name="lunesko/howtosaymap"))

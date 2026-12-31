@@ -53,6 +53,11 @@ public class AtlasCatalog {
         if (language.split("-")[0].equalsIgnoreCase("uk") && word.matches(".*[a-z].*")
             && !word.matches(".*[а-яіїєґ].*")) return false;
         if (terms().stream().noneMatch(t -> t.id().equals(id))) return true;
+        for (var voice : voices()) {
+            if (id.equals(voice.get("phraseKey")) && "approved".equals(voice.get("status"))
+                    && language.split("-")[0].equalsIgnoreCase((String)voice.get("language"))
+                    && word.equals(fold((String) voice.get("phraseText")))) return true;
+        }
         boolean known = false;
         for (Term term : terms()) {
             if (java.util.stream.Stream.concat(term.words().values().stream(),term.aliases().stream())

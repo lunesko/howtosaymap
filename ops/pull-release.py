@@ -88,6 +88,18 @@ def unpack(archive, digest, dest):
                     shutil.copyfileobj(source, output, 1024*1024)
 
 
+def verify_public(current, sha):
+    verified = current / ".verified-sha"
+    if verified.is_file() and verified.read_text().strip() == sha:
+        return
+    subprocess.run(["bash","ops/health.sh","https://howtosaymaps.com"],cwd=current,check=True)
+    # A concurrent manual deploy must not inherit the result for a prior build.
+    if (current / ".deployed-sha").read_text().strip() != sha:
+        raise RuntimeError("Release changed during public checks")
+    verified.write_text(sha)
+    print("Public checks passed", sha)
+
+
 def sync():
     os.umask(0o077)
     sha = head()
@@ -96,6 +108,7 @@ def sync():
         raise RuntimeError("Expected an existing installation")
     stamp = current/".deployed-sha"
     if stamp.is_file() and stamp.read_text().strip() == sha:
+        verify_public(current, sha)
         return
     item = artifact_for(sha)
     if not item:
@@ -123,8 +136,7 @@ def sync():
     finally:
         if current.resolve() != stage:
             shutil.rmtree(stage)
-    subprocess.run(["bash","ops/health.sh","https://howtosaymaps.com"],cwd=current,check=True)
-    print("Public checks passed", sha)
+    verify_public(current, sha)
 
 
 if __name__ == "__main__":

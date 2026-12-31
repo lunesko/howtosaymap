@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
 import {MapPin, Mic, Square, Upload, Check, RotateCcw} from "lucide-react";
+import {remember} from "./service";
 import {MAX_AUDIO,MAX_SECONDS,formatTime,langName,langOptions,matchKey,pick,wordFor,type Ui,type Voice,type Concept,type Place} from "./model";
 
 import placesData from "./places.json";
@@ -69,7 +70,7 @@ export default function RecordVoice({ui,concept,initialLang,initialText,onClose,
         setClip({blob,duration});requestKey.current=null;
       };
       r.start(250);setSeconds(0);setPhase("record");
-      timer.current=setInterval(()=>{const t=(performance.now()-started)/1000;setSeconds(Math.floor(t));if(t>=MAX_SECONDS&&r.state==="recording")r.stop();},125);
+      timer.current=setInterval(()=>{const t=(performance.now()-started)/1000;setSeconds(Math.floor(t));if(t>=MAX_SECONDS-0.25&&r.state==="recording")r.stop();},125);
     }catch(e){
       stopStreams();if(!live.current)return;setPhase("idle");
       setError(e instanceof DOMException&&e.name==="NotAllowedError"
@@ -98,8 +99,11 @@ export default function RecordVoice({ui,concept,initialLang,initialText,onClose,
     if(!consent)return;
     setPhase("send");setError("");
     try {
-      localStorage.setItem("atlas.check","1");localStorage.removeItem("atlas.check");
+
       const k=requestKey.current??{id:crypto.randomUUID(),token:crypto.randomUUID()};requestKey.current=k;
+      const pending="atlas.pending."+k.id;
+      try{localStorage.setItem(pending,k.token);}
+      catch{setPhase("idle");setError(tr("Дозвольте зберігання ключа в браузері перед надсиланням.","Allow browser storage to keep your deletion key before uploading."));return;}
       const f=new FormData();
       const fields={ownershipKey:k.token,phraseKey:concept.id,phraseText:text.trim(),
         language:lang==="und"?languageName.trim():lang,scope,country:country.trim(),
@@ -109,11 +113,12 @@ export default function RecordVoice({ui,concept,initialLang,initialText,onClose,
       f.set("audio",clip.blob,"voice.webm");
       const response=await fetch("/api/recordings",{method:"POST",body:f,signal:AbortSignal.timeout(30000)});
       if(!response.ok){
+        if([400,413,415,422].includes(response.status))localStorage.removeItem(pending);
         setPhase("idle");setError(response.status===429?tr("Зачекайте хвилину й повторіть.","Wait a minute and retry."):
           tr("Перевірте мову, фразу й тривалість аудіо.","Check language, phrase and audio duration.")+" ("+response.status+")");return;
       }
       const saved=await response.json();
-      localStorage.setItem("atlas.own."+saved.id,JSON.stringify({key:k.token,label:saved.phraseText+" · "+saved.city}));
+      remember(pending,k.token,saved);
       onSaved();
     }catch(e){if(live.current){setPhase("idle");setError(e instanceof Error&&e.message==="format"?tr("Формат не підтримується. Оберіть MP3, WAV, OGG, WebM або M4A.","Unsupported format. Choose MP3, WAV, OGG, WebM, or M4A."):tr("Не вдалося зберегти. Запис залишився тут, можна повторити.","Could not save. Your recording is still here to retry."));}}
   }
@@ -144,6 +149,7 @@ export default function RecordVoice({ui,concept,initialLang,initialText,onClose,
             <label className={"file-action"+(busy?" is-disabled":"")}><Upload size={15}/>{phase==="file"?tr("Читання…","Reading…"):tr("Аудіофайл","Audio file")}<input type="file" accept="audio/*,.webm,.ogg,.m4a,.mp3,.wav" disabled={busy} onChange={e=>{void filePicked(e.target.files?.[0]);e.target.value="";}}/></label>
           </div>
         </div>
+        <a href={ui==="uk"?"/privacy.html":"/privacy.html#en"} target="_blank" rel="noopener">{tr("Умови й приватність","Terms and privacy")}</a>
         <label className="consent"><input type="checkbox" required checked={consent} onChange={e=>setConsent(e.target.checked)}/><span>{tr("Це мій голос. Я погоджуюся, щоб відвідувачі атласу могли почути запис.","This is my voice. I agree to let visitors to the atlas listen to the recording.")}</span></label>
         {error&&<p role="alert" className="inline-error">{error}</p>}
         <button className="btn btn-primary form-submit" type="submit" disabled={busy}>{phase==="send"?tr("Збереження…","Saving…"):tr("Надіслати на модерацію","Submit for moderation")}</button>
